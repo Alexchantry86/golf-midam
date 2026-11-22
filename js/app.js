@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.29.1";
+const APP_VERSION = "1.30.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -216,41 +216,49 @@ function emptyBox(t, s, btn) { return `<div class="empty"><b>${t}</b>${s}${btn ?
 /* ---------- Calculs ---------- */
 /* Scrambling : déduit (green manqué puis par ou mieux), corrigeable par trou via h.scrX = "ok" | "ko". */
 function holeScr(h) {
-  if (h.score == null || h.putts == null || holeGir(h)) return null;
+  if (h.score == null || h.putts == null || holeGir(h) || h.scrX === "na") return null;
   if (h.scrX === "ok") return true; if (h.scrX === "ko") return false;
   return h.score <= (h.par || 4);
 }
-function flipScr(h) {   // inverse le scrambling d'un trou ; revient au calcul auto si on retombe sur la valeur déduite
-  const cur = holeScr(h); if (cur == null) return false;
-  const nv = !cur, auto = h.score <= (h.par || 4); if (nv === auto) delete h.scrX; else h.scrX = nv ? "ok" : "ko"; return true;
+/* État du scrambling d'un trou : null (green touché ou trou incomplet) | "ok" | "ko" | "na" (pas de scrambling : green manqué par un raté de grand jeu). */
+function scrState(h) {
+  if (h.score == null || h.putts == null || holeGir(h)) return null;
+  return h.scrX === "na" ? "na" : holeScr(h) ? "ok" : "ko";
 }
+function flipScr(h) {   // cycle réussi → raté → pas de scrambling ; revient au calcul auto quand on retombe sur la valeur déduite
+  const cur = scrState(h); if (cur == null) return false;
+  const nv = { ok: "ko", ko: "na", na: "ok" }[cur], auto = h.score <= (h.par || 4) ? "ok" : "ko";
+  if (nv === auto) delete h.scrX; else h.scrX = nv; return true;
+}
+const SCR_T = [["chip", "Chipping", "C"], ["wedge", "Wedging", "W"], ["bunker", "Bunker", "B"]];
 const roundFields = holesData => { const c = roundCalc({ holesData }); return { holesData, score: c.score, par: c.par, putts: c.putts, fwHit: c.fwHit, fwPoss: c.fwPoss, missL: c.missL, missR: c.missR, gir: c.gir, scr: c.scr, scrOpp: c.scrOpp, three: c.three, short: c.short, pen: c.pen }; };
 function holeGir(h) { return h.score != null && h.putts != null && (h.score - h.putts) <= (h.par || 4) - 2; }
 function roundCalc(r) {
   const hs = (r.holesData || []).filter(h => h.score != null);
-  const o = { n: hs.length, score: 0, par: 0, putts: 0, puttsN: 0, fwHit: 0, fwPoss: 0, missL: 0, missR: 0, gir: 0, scrOpp: 0, scr: 0, three: 0, short: 0, pen: 0 };
+  const o = { n: hs.length, score: 0, par: 0, putts: 0, puttsN: 0, fwHit: 0, fwPoss: 0, missL: 0, missR: 0, gir: 0, scrOpp: 0, scr: 0, three: 0, short: 0, pen: 0, scrBy: { chip: { n: 0, o: 0 }, wedge: { n: 0, o: 0 }, bunker: { n: 0, o: 0 } } };
   for (const h of hs) {
     const par = h.par || 4; o.score += h.score; o.par += par;
     if (h.putts != null) { o.putts += h.putts; o.puttsN++; if (h.putts >= 3) o.three++; }
     if (par >= 4 && h.fw) { o.fwPoss++; if (h.fw === "Y") o.fwHit++; else if (h.fw === "L") o.missL++; else if (h.fw === "R") o.missR++; }
-    if (holeGir(h)) o.gir++; { const sc = holeScr(h); if (sc != null) { o.scrOpp++; if (sc) o.scr++; } }
+    if (holeGir(h)) o.gir++; { const sc = holeScr(h); if (sc != null) { o.scrOpp++; if (sc) o.scr++; if (h.scrT && o.scrBy[h.scrT]) { o.scrBy[h.scrT].o++; if (sc) o.scrBy[h.scrT].n++; } } }
     o.short += h.short || 0; o.pen += h.pen || 0;
   }
   return o;
 }
 function statsOf(rounds) {
   const r = [...rounds].sort(byDateDesc).slice(0, 10); if (!r.length) return null;
-  const t = { n: 0, holes: 0, fwHit: 0, fwPoss: 0, missL: 0, missR: 0, gir: 0, scrOpp: 0, scr: 0, putts: 0, puttsN: 0, three: 0, short: 0, pen: 0, toPar: [], score18: [] };
+  const t = { n: 0, holes: 0, fwHit: 0, fwPoss: 0, missL: 0, missR: 0, gir: 0, scrOpp: 0, scr: 0, putts: 0, puttsN: 0, three: 0, short: 0, pen: 0, toPar: [], score18: [], scrBy: { chip: { n: 0, o: 0 }, wedge: { n: 0, o: 0 }, bunker: { n: 0, o: 0 } } };
   for (const x of r) {
     const c = roundCalc(x); if (!c.n) continue; t.n++; t.holes += c.n;
     for (const k of ["fwHit", "fwPoss", "missL", "missR", "gir", "scrOpp", "scr", "putts", "puttsN", "three", "short", "pen"]) t[k] += c[k];
+    for (const [k] of SCR_T) { t.scrBy[k].n += c.scrBy[k].n; t.scrBy[k].o += c.scrBy[k].o; }
     t.toPar.push((c.score - c.par) * 18 / c.n); if (c.n === 18) t.score18.push(c.score);
   }
   if (!t.n) return null;
   const per18 = (v, base) => base ? v * 18 / base : null; const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
   return { n: t.n, fw: t.fwPoss ? t.fwHit / t.fwPoss * 100 : null, fwN: per18(t.fwHit, t.holes), fwP: per18(t.fwPoss, t.holes), fwL: t.missL + t.missR ? t.missL / (t.missL + t.missR) * 100 : null, fwR: t.missL + t.missR ? t.missR / (t.missL + t.missR) * 100 : null, gir: per18(t.gir, t.holes), scr: t.scrOpp ? t.scr / t.scrOpp * 100 : null,
     putts: per18(t.putts, t.puttsN), three: per18(t.three, t.puttsN), short: per18(t.short, t.holes), pen: per18(t.pen, t.holes),
-    missL: t.missL, missR: t.missR, scrN: t.scr, scrO: t.scrOpp, fwH: t.fwHit, fwO: t.fwPoss, toPar: avg(t.toPar), score18: avg(t.score18) };
+    missL: t.missL, missR: t.missR, scrN: t.scr, scrO: t.scrOpp, scrBy: t.scrBy, fwH: t.fwHit, fwO: t.fwPoss, toPar: avg(t.toPar), score18: avg(t.score18) };
 }
 function gaps(st) {
   const tg = (S.plan && S.plan.targets) || {};
@@ -1045,7 +1053,8 @@ function scorecardTable(rows, mode, rid) {
   const fwCell = r => mode === "one" ? (r.par < 4 ? `<span class="muted">·</span>` : r.fw === "Y" ? `<span class="dot on"></span>` : r.fw === "L" ? `<span class="miss">G</span>` : r.fw === "R" ? `<span class="miss">D</span>` : "—")
     : (r.fwPoss ? `${pc(r.fwHit / r.fwPoss * 100)}<div class="xs miss">${r.missL ? r.missL + "G " : ""}${r.missR ? r.missR + "D" : ""}</div>` : `<span class="muted">·</span>`);
   const girCell = r => mode === "one" ? (r.score == null ? "—" : `<span class="dot ${r.gir ? "on" : ""}"></span>`) : (r.cnt ? `<span style="display:block;margin:-6px -3px;padding:6px 3px;background:rgba(15,35,64,${(r.gir / r.cnt) * .35})">${pc(r.gir / r.cnt * 100)}</span>` : "—");
-  const scrCell = r => mode === "one" ? (r.score == null || r.scr == null ? `<span class="muted">·</span>` : (rid ? `<button type="button" class="scrb${r.scrX ? " mod" : ""}" data-act="scr-flip-round" data-id="${rid}" data-n="${r.n}" title="Toucher pour corriger">${r.scr ? "✓" : `<span class="miss">✗</span>`}</button>` : r.scr ? "✓" : `<span class="miss">✗</span>`)) : (r.scrOpp ? `${r.scr}/${r.scrOpp}` : `<span class="muted">·</span>`);
+  const scrIn = r => `${r.scrS === "na" ? `<span class="muted">–</span>` : r.scr ? "✓" : `<span class="miss">✗</span>`}${r.scrT && r.scrS !== "na" ? `<sub class="sct">${(SCR_T.find(x => x[0] === r.scrT) || [])[2] || ""}</sub>` : ""}`;
+  const scrCell = r => mode === "one" ? (r.score == null || r.scrS == null ? `<span class="muted">·</span>` : (rid ? `<button type="button" class="scrb" data-act="scr-flip-round" data-id="${rid}" data-n="${r.n}" title="Toucher : réussi → raté → pas de scrambling">${scrIn(r)}</button>` : scrIn(r))) : (r.scrOpp ? `${r.scr}/${r.scrOpp}` : `<span class="muted">·</span>`);
   return halves.map(h => {
     const sum = k => h.reduce((s, r) => s + (r[k] || 0), 0);
     const totScore = mode === "one" ? (h.every(r => r.score != null) ? sum("score") : "—") : n1(sum("avg"));
@@ -1061,7 +1070,7 @@ function scorecardTable(rows, mode, rid) {
   }).join("");
 }
 function holeRowsOne(r) {
-  return (r.holesData || []).slice().sort((a, b) => a.n - b.n).map(h => ({ n: h.n, par: h.par || 4, score: h.score, putts: h.putts, fw: h.fw, gir: holeGir(h), scr: holeScr(h), scrX: h.scrX || null, short: h.short || 0 }));
+  return (r.holesData || []).slice().sort((a, b) => a.n - b.n).map(h => ({ n: h.n, par: h.par || 4, score: h.score, putts: h.putts, fw: h.fw, gir: holeGir(h), scr: holeScr(h), scrS: scrState(h), scrT: h.scrT || null, scrX: h.scrX || null, short: h.short || 0 }));
 }
 function holeRowsAvg(rounds, pars) {
   const by = {};
@@ -1076,7 +1085,7 @@ function perfKpis(rounds) {
   const tm = st.missL + st.missR;
   return `<div class="kpis"><div class="kpi"><div class="l">Score / par</div><div class="v">${sgn(st.toPar)}</div><div class="s">ramené à 18 trous</div></div>
   <div class="kpi"><div class="l">Fairways</div><div class="v">${pct(st.fw)}${st.fwO ? `<small> (${st.fwH}/${st.fwO})</small>` : ""}</div><div class="s">${tm ? `ratés ${pc(st.missL / tm * 100)} G · ${pc(st.missR / tm * 100)} D` : "aucun raté"}</div></div>
-  <div class="kpi"><div class="l">GIR /18</div><div class="v">${n1(st.gir)}</div><div class="s">scrambling ${pct(st.scr)}${st.scrO ? ` (${st.scrN}/${st.scrO})` : ""}</div></div>
+  <div class="kpi"><div class="l">GIR /18</div><div class="v">${n1(st.gir)}</div><div class="s">scrambling ${pct(st.scr)}${st.scrO ? ` (${st.scrN}/${st.scrO})` : ""}</div>${SCR_T.some(([k]) => st.scrBy[k].o) ? `<div class="s xs">${SCR_T.filter(([k]) => st.scrBy[k].o).map(([k, l]) => `${l} ${st.scrBy[k].n}/${st.scrBy[k].o}`).join(" · ")}</div>` : ""}</div>
   <div class="kpi"><div class="l">Putts /18</div><div class="v">${n1(st.putts)}</div><div class="s">${n1(st.short)} ratés &lt; 2 m · ${n1(st.three)} 3-putts</div></div></div>`;
 }
 function synthesis(rows, rounds) {
@@ -1229,7 +1238,7 @@ function vEditor(p) {
     return { back: ["#", "Retour aux trous"], title: "Terminer la carte", body, backAct: "ed-holes" };
   }
   const i = Math.min(S.hole, d.holes.length - 1); const h = d.holes[i]; const par = h.par || 4;
-  const g = h.score != null && h.putts != null ? holeGir(h) : null; const scr = g === false ? holeScr(h) : null;
+  const g = h.score != null && h.putts != null ? holeGir(h) : null; const ss = g === false ? scrState(h) : null;
   const tot = d.holes.filter(x => x.score != null); const toPar = tot.reduce((s, x) => s + x.score - (x.par || 4), 0);
   const opts = [par - 2, par - 1, par, par + 1, par + 2]; const custom = h.score != null && !opts.includes(h.score);
   const mini = (k, l) => `<div class="mini"><button type="button" data-act="h-step" data-k="${k}" data-d="-1" aria-label="Moins">−</button><div class="v">${h[k] ?? 0}</div><button type="button" data-act="h-step" data-k="${k}" data-d="1" aria-label="Plus">+</button><div class="l">${l}</div></div>`;
@@ -1246,7 +1255,8 @@ function vEditor(p) {
   <div class="f"><span class="lbl">Putts</span><div class="pick">${[0, 1, 2, 3, 4].map(v => `<button type="button" data-act="h-set" data-k="putts" data-v="${v}" aria-pressed="${h.putts === v}"><b>${v}</b></button>`).join("")}</div></div>
   ${par >= 4 ? `<div class="f"><span class="lbl">Fairway</span><div class="seg red">${[["L", "← Gauche"], ["Y", "Touché"], ["R", "Droite →"]].map(([v, l]) => `<button type="button" data-act="h-set" data-k="fw" data-v="${v}" aria-pressed="${h.fw === v}">${l}</button>`).join("")}</div></div>` : `<p class="xs muted">Par 3 : pas de fairway.</p>`}
   <div class="two" style="grid-template-columns:1fr 1fr;gap:8px">${mini("short", "Putts < 2 m ratés")}${mini("pen", "Pénalités")}</div>
-  <div class="auto">${g == null ? `<span class="pill">GIR calculé après le score et les putts</span>` : `<span class="pill ${g ? "ok" : ""}">${g ? "Green en régulation" : "Green manqué"}</span>`}${scr == null ? "" : `<button type="button" class="pill ${scr ? "ok" : "bad"} pbtn" data-act="scr-flip" aria-label="Scrambling ${scr ? "réussi" : "raté"} : toucher pour corriger">Scrambling ${scr ? "réussi" : "raté"} <span aria-hidden="true">⇄</span></button>`}</div>
+  <div class="auto">${g == null ? `<span class="pill">GIR calculé après le score et les putts</span>` : `<span class="pill ${g ? "ok" : ""}">${g ? "Green en régulation" : "Green manqué"}</span>`}${ss == null ? "" : `<button type="button" class="pill ${ss === "ok" ? "ok" : ss === "ko" ? "bad" : ""} pbtn" data-act="scr-flip" aria-label="${ss === "na" ? "Pas de scrambling" : "Scrambling " + (ss === "ok" ? "réussi" : "raté")} : toucher pour changer">${ss === "na" ? "Pas de scrambling" : "Scrambling " + (ss === "ok" ? "réussi" : "raté")} <span aria-hidden="true">⇄</span></button>`}</div>
+  ${ss === "ok" || ss === "ko" ? `<div class="sctype">${SCR_T.map(([v, l]) => `<button type="button" data-act="h-set" data-k="scrT" data-v="${v}" aria-pressed="${h.scrT === v}">${l}</button>`).join("")}</div>` : ""}
 
   <div class="row between"><button class="btn ghost" type="button" data-act="h-go" data-i="${i - 1}" ${i === 0 ? "disabled" : ""}>← Trou ${i ? d.holes[i - 1].n : ""}</button>
     ${i < d.holes.length - 1 ? `<button class="btn navy" type="button" data-act="h-next">Trou ${d.holes[i + 1].n} →</button>` : `<button class="btn" type="button" data-act="h-finish">Terminer la carte</button>`}</div>
