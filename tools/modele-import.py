@@ -47,7 +47,7 @@ lines = [
     ("", N),
     ("Entraînements — une ligne par entraînement libre", S2),
     ("• Obligatoire : Date, Durée (min), Types.", N),
-    ("• Types : un ou plusieurs parmi Physique, Long jeu, Wedging, Chipping, Bunker, Putting, séparés par une virgule.", N),
+    ("• Types : un ou plusieurs parmi Physique, Driving, Long jeu, Wedging, Chipping, Bunker, Putting, séparés par une virgule.", N),
     ("• Qualité : de 1 à 5. Les entraînements comptent dans l'objectif de séances.", N),
     ("", N),
     ("Dates : format date Excel ou JJ/MM/AAAA.", M),
@@ -77,9 +77,9 @@ for r in range(3, 403): ws.cell(row=r, column=2).number_format = "DD/MM/YYYY"
 # Entraînements
 ws = wb.create_sheet("Entraînements")
 cols = [("Date", 12), ("Durée (min)", 11), ("Types", 26), ("Contenu", 44), ("Mesure / résultat", 22), ("Qualité", 8), ("Sensations / remarques", 40)]
-notes = ["JJ/MM/AAAA", "Minutes", "Physique, Long jeu, Wedging, Chipping, Bunker, Putting (virgules)", "Facultatif", "Ex. 14/20 putts à 2 m", "1 à 5", "Facultatif"]
+notes = ["JJ/MM/AAAA", "Minutes", "Physique, Driving, Long jeu, Wedging, Chipping, Bunker, Putting (virgules)", "Facultatif", "Ex. 14/20 putts à 2 m", "1 à 5", "Facultatif"]
 sheet(ws, cols, notes)
 dv = DataValidation(type="list", formula1='"1,2,3,4,5"', allow_blank=True); ws.add_data_validation(dv); dv.add("F3:F402")
-dv = DataValidation(type="list", formula1='"Physique,Long jeu,Wedging,Chipping,Bunker,Putting"', allow_blank=True, showErrorMessage=False); ws.add_data_validation(dv); dv.add("C3:C402")
+dv = DataValidation(type="list", formula1='"Physique,Driving,Long jeu,Wedging,Chipping,Bunker,Putting"', allow_blank=True, showErrorMessage=False); ws.add_data_validation(dv); dv.add("C3:C402")
 for r in range(3, 403): ws.cell(row=r, column=1).number_format = "DD/MM/YYYY"
 wb.save(out); print(out)

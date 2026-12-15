@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.30.0";
+const APP_VERSION = "1.31.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -32,8 +32,8 @@ let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden =
 async function fetchJSON(p) { const r = await fetch(p + "?v=" + Date.now()); if (!r.ok) throw new Error(p); return r.json(); }
 
 const DOMAINS = ["Long jeu", "Fers", "Wedges", "Petit jeu", "Bunker", "Putting", "Parcours", "Physique / vitesse", "Mental / routine"];
-const TAGS = ["Physique", "Long jeu", "Wedging", "Chipping", "Bunker", "Putting"];
-const TAG_COLOR = { "Physique": "#c8372d", "Long jeu": "#0f2340", "Wedging": "#a0612f", "Chipping": "#6d4c8f", "Bunker": "#9c7a2c", "Putting": "#2f6b45", "Petit jeu": "#7d7462" };
+const TAGS = ["Physique", "Driving", "Long jeu", "Wedging", "Chipping", "Bunker", "Putting"];
+const TAG_COLOR = { "Physique": "#c8372d", "Driving": "#2c5aa0", "Long jeu": "#0f2340", "Wedging": "#a0612f", "Chipping": "#6d4c8f", "Bunker": "#9c7a2c", "Putting": "#2f6b45", "Petit jeu": "#7d7462" };
 const LEGACY_TAG = { "Petit jeu": ["Wedging", "Chipping", "Bunker"] };   // ancienne catégorie, conservée à l'affichage
 const DOMAIN_TAG = { "Physique / vitesse": "Physique", "Physique": "Physique", "Long jeu": "Long jeu", "Fers": "Long jeu", "Wedges": "Wedging", "Petit jeu": "Chipping", "Bunker": "Bunker", "Putting": "Putting" };
 const tagPill = t => `<span class="tag" style="--c:${TAG_COLOR[t] || "#7d7462"}">${esc(t)}</span>`;
@@ -72,6 +72,7 @@ const IC = {
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
   dumb: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  t_drive: '<circle cx="15" cy="9" r="2.2"/><path d="M15 11.5V17M13 17h4M3 4l9 6"/><path d="M2 21h20"/>',
   t_long: '<path d="M3 19C7 6 15 4 21 12"/><circle cx="21" cy="15.5" r="1.6"/><path d="M2 21h20"/>',
   t_wedge: '<path d="M4 18C6 6 12 6 14 18"/><path d="M18 18V6l4 2-4 2"/><path d="M2 21h20"/>',
   t_chip: '<path d="M3 17c2-5 5-5 7 0"/><path d="M10 17h7"/><circle cx="19" cy="17" r="1.6"/><path d="M2 21h20"/>',
@@ -79,7 +80,7 @@ const IC = {
   t_putt: '<ellipse cx="15" cy="19" rx="5.5" ry="1.8"/><path d="M15 19V4l5 2.5L15 9"/><circle cx="5" cy="18.5" r="1.6"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
 };
-const TAG_IC = { "Physique": "dumb", "Long jeu": "t_long", "Wedging": "t_wedge", "Chipping": "t_chip", "Bunker": "t_bunker", "Putting": "t_putt" };
+const TAG_IC = { "Physique": "dumb", "Driving": "t_drive", "Long jeu": "t_long", "Wedging": "t_wedge", "Chipping": "t_chip", "Bunker": "t_bunker", "Putting": "t_putt" };
 const tagIcons = tags => `<span class="tgi">${tags.map(t => `<span title="${esc(t)}" aria-label="${esc(t)}">${icon(TAG_IC[t] || "target")}</span>`).join("")}</span>`;
 const icon = (k, st) => `<svg class="i" viewBox="0 0 24 24"${st ? ` style="${st}"` : ""}>${IC[k]}</svg>`;
 
@@ -303,7 +304,8 @@ function goalByType(g) {
     const lib = S.plan.sessions.filter(x => sessionTags(x).includes(t)).length;
     const done = cs.filter(c => compTags(c).includes(t)).reduce((a, c) => a + credit(c), 0);
     const p = lib ? Math.min(100, done / lib * 100) : 0;
-    return `<div class="gt"><span class="gti">${icon(TAG_IC[t])}</span><span class="gtn">${t}</span><span class="gtb"><i style="width:${p}%"></i></span><span class="gtv">${nf1(done)} / ${lib}</span></div>`;
+    if (!lib && !done) return "";
+    return `<div class="gt"><span class="gti">${icon(TAG_IC[t])}</span><span class="gtn">${t}</span><span class="gtb"><i style="width:${p}%"></i></span><span class="gtv">${nf1(done)}${lib ? ` / ${lib}` : ""}</span></div>`;
   }).join("");
 }
 function goalGauge() {
@@ -851,7 +853,7 @@ function impFw(v) { const t = nrm(v); if (!t) return null; if (/^(t|touche|y|oui
 function impTags(v) {
   const out = [], bad = [];
   for (const p of String(v ?? "").split(/[,;\/+]| et /).map(x => x.trim()).filter(Boolean)) {
-    const t = nrm(p), m = TAGS.find(x => nrm(x) === t) || (/physi|muscu|mobil/.test(t) ? "Physique" : /long|driv|fer|bois/.test(t) ? "Long jeu" : /wedg|pitch/.test(t) ? "Wedging" : /chip|approche/.test(t) ? "Chipping" : /bunk|sable/.test(t) ? "Bunker" : /putt/.test(t) ? "Putting" : null);
+    const t = nrm(p), m = TAGS.find(x => nrm(x) === t) || (/physi|muscu|mobil/.test(t) ? "Physique" : /driv|drive|bois ?1/.test(t) ? "Driving" : /long|fer|bois|hybr/.test(t) ? "Long jeu" : /wedg|pitch/.test(t) ? "Wedging" : /chip|approche/.test(t) ? "Chipping" : /bunk|sable/.test(t) ? "Bunker" : /putt/.test(t) ? "Putting" : null);
     if (m) { if (!out.includes(m)) out.push(m); } else bad.push(p);
   }
   return { tags: out, bad };
