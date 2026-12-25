@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.32.0";
+const APP_VERSION = "1.33.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -697,6 +697,11 @@ function coachEye(a, vid) {
     ${a.next ? `<p class="eye-next small"><span class="lbl">Prochaine vidéo</span><br>${esc(a.next)}</p>` : ""}
   </section>`;
 }
+function planAskHtml(m, ms) {   // le coach propose d'ajouter les exercices au plan : réponse en un toucher
+  const r = ms.find(x => x.planReply === m._id);
+  if (r) return ` · ${r.planAdd ? "ajout au plan demandé" : "pas d'ajout au plan"}`;
+  return canEdit() ? `</span><span class="plan-ask"><span class="xs">Ajouter ces exercices à ton plan d'entraînement ?</span><button type="button" class="btn navy sm" data-act="plan-yes" data-id="${m._id}">${icon("plus", "width:15px;height:15px")} Oui, au plan</button><button type="button" class="btn ghost sm" data-act="plan-no" data-id="${m._id}">Non merci</button>` : "";
+}
 function coachChat(v) {
   const a = v.analysis || {}; if (a.status !== "done") return "";
   const ms = S.data.messages.filter(m => m.ref === "video:" + v._id).sort((x, y) => (x.at || "").localeCompare(y.at || ""));
@@ -704,7 +709,7 @@ function coachChat(v) {
   const k = "cq-" + v._id;
   const sugg = ["Explique-moi autrement le point 1", "Par quel exercice commencer ?", "Comment sentir si je le fais bien ?"];
   return `<section class="chat"><div class="eye-h"><span class="chat-t">Questions au coach</span>${waiting ? `<span class="pill warn">${waiting} en attente</span>` : ms.length ? `<span class="xs muted">${ms.length} message${ms.length > 1 ? "s" : ""}</span>` : ""}</div>
-    ${ms.length ? `<div class="chat-list">${ms.map(m => `<div class="msg ${m.role === "coach" ? "coach" : "me"}"><div class="pre">${esc(m.text)}</div><span class="xs muted">${m.role === "coach" ? "Coach" : "Toi"} · ${fmtD((m.at || "").slice(0, 10))}${m.role === "user" && m.status === "error" ? ` · réponse impossible <button type="button" class="eye-ask" data-act="chat-retry" data-id="${m._id}">Réessayer</button>` : m.role === "user" && m.status !== "answered" && m.status !== "thinking" ? " · en attente de réponse" : ""}</span></div>`).join("")}${ms.some(m => m.role === "user" && m.status === "thinking") ? `<div class="msg coach"><div class="pre typing"><i></i><i></i><i></i></div><span class="xs muted">Le coach écrit…</span></div>` : ""}</div>` : `<p class="small muted" style="margin:0">Une remarque pas claire ? Pose ta question : la réponse s'affiche ici.</p>`}
+    ${ms.length ? `<div class="chat-list">${ms.map(m => `<div class="msg ${m.role === "coach" ? "coach" : "me"}"><div class="pre">${esc(m.text)}</div><span class="xs muted">${m.role === "coach" ? "Coach" : "Toi"} · ${fmtD((m.at || "").slice(0, 10))}${m.role === "coach" && m.ask === "plan" ? planAskHtml(m, ms) : ""}${m.role === "user" && m.status === "error" ? ` · réponse impossible <button type="button" class="eye-ask" data-act="chat-retry" data-id="${m._id}">Réessayer</button>` : m.role === "user" && m.status !== "answered" && m.status !== "thinking" ? " · en attente de réponse" : ""}</span></div>`).join("")}${ms.some(m => m.role === "user" && m.status === "thinking") ? `<div class="msg coach"><div class="pre typing"><i></i><i></i><i></i></div><span class="xs muted">Le coach écrit…</span></div>` : ""}</div>` : `<p class="small muted" style="margin:0">Une remarque pas claire ? Pose ta question : la réponse s'affiche ici.</p>`}
     ${canEdit() ? `<form class="chat-form" data-form="chat" data-id="${v._id}">
       ${ms.length ? "" : `<div class="chat-sugg">${sugg.map(q => `<button type="button" data-act="chat-sugg" data-id="${v._id}" data-t="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}
       <div class="chat-in"><textarea id="${k}" name="text" data-keep rows="2" placeholder="Ta question…"></textarea><button class="btn navy sm" type="submit">Envoyer</button></div>
@@ -805,7 +810,8 @@ function journal() {
   for (const l of S.data.lessons) push("lesson", l, l.date, l.theme || "Cours", `Cours${l.pro ? " · " + l.pro : ""}`, "#/cours/" + l._id);
   for (const v of S.data.videos) {
     push("video", v, v.date, `${angleLabel(v.angle)}${v.club ? " · " + v.club : ""}`, "Vidéo ajoutée", "#/video/" + v._id);
-    const an = v.analysis || {}; if (an.status === "done" && an.at) push("video", { at: an.at }, String(an.at).slice(0, 10), `${angleLabel(v.angle)}${v.club ? " · " + v.club : ""}`, "Analyse du coach", "#/video/" + v._id);
+    const an = v.analysis || {}; if (an.status === "done" && an.at) { push("video", { at: an.at }, String(an.at).slice(0, 10), `Analyse · ${angleLabel(v.angle)}${v.club ? " · " + v.club : ""}`, "Analyse du coach", "#/video/" + v._id);
+      const e = a[a.length - 1]; if (e) { e.summary = an.text || (an.summary || "").split(/(?<=\.)\s/)[0] || ""; e.axes = (an.fix || []).map(f => f.title).filter(Boolean); } }
   }
   for (const r of S.data.drillResults) { const d = S.drills[r.drill]; if (d) push("result", r, r.date, d.name, resultLine(d, r) || "Résultat", "#/exercice/" + d.id); }
   for (const n of S.data.notes) { const t = refTarget(n.ref); const st = stampOf(n); push("note", n, n.date || (st && iso(st)), t ? t[1] : "Note", (n.files || []).length ? `${n.files.length} fichier${n.files.length > 1 ? "s" : ""}${n.text ? " · " + n.text.slice(0, 60) : ""}` : (n.text || "").slice(0, 80), t ? t[0] : "#/journal"); }
@@ -832,7 +838,7 @@ function vJournal() {
     const mo = e.date.slice(0, 7); if (mo !== cur) { if (cur) rows += `</div>`; cur = mo; const n = l.filter(x => x.date.slice(0, 7) === mo).length;
       rows += `<div class="sec"><span>${D(mo + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })} · ${n}</span></div><div class="jlist">`; }
     const hr = e.st && iso(e.st) === e.date ? e.st.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
-    rows += `<a class="jrow" href="${e.href}"><span class="jd"><b>${D(e.date).getDate()}</b><small>${D(e.date).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</small></span><span class="jic" title="${esc(lab[e.k])}">${icon(ic[e.k])}</span><span class="jt"><span class="nm">${esc(e.title)}</span><span class="mt">${esc(e.sub)}</span></span><span class="jh">${hr}</span></a>`;
+    rows += `<a class="jrow" href="${e.href}"><span class="jd"><b>${D(e.date).getDate()}</b><small>${D(e.date).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</small></span><span class="jic" title="${esc(lab[e.k])}">${icon(ic[e.k])}</span><span class="jt"><span class="nm">${esc(e.title)}</span>${e.summary ? `<span class="jsum">${esc(e.summary)}</span>${e.axes && e.axes.length ? `<span class="jax">À travailler : ${e.axes.map(esc).join(" · ")}</span>` : ""}` : `<span class="mt">${esc(e.sub)}</span>`}</span><span class="jh">${hr}</span></a>`;
   }
   if (cur) rows += `</div>`;
   const body = `<section class="view">
@@ -1460,7 +1466,7 @@ function vaHtml(v) {
 </div>`;
 }
 function vaHelp(t) {
-  return { line: "Glisse sur la vidéo pour tracer une ligne : son angle avec l'horizontale s'affiche.", v: "Touche la vidéo pour poser une verticale (axe de la tête, ligne des fesses…).", h: "Touche la vidéo pour poser une horizontale (hauteur de la tête…).", angle: "Glisse du sommet vers le 1er point, puis touche le 2e point : l'angle s'affiche.", arrow: "Glisse pour tracer une flèche.", circle: "Glisse depuis le centre pour tracer un cercle.", rect: "Glisse d'un coin à l'autre." }[t] || "Choisis une forme pour dessiner sur l'image. Les formes restent enregistrées sur ce téléphone pour cette vidéo.";
+  return { line: "Glisse sur la vidéo pour tracer une ligne : son angle avec l'horizontale s'affiche.", v: "Touche la vidéo pour poser une verticale (axe de la tête, ligne des fesses…).", h: "Touche la vidéo pour poser une horizontale (hauteur de la tête…).", angle: "Glisse du sommet vers le 1er point, puis touche le 2e point : l'angle s'affiche.", arrow: "Glisse pour tracer une flèche.", circle: "Glisse depuis le centre pour tracer un cercle.", rect: "Glisse d'un coin à l'autre." }[t] || "Glisse le doigt sur la vidéo pour avancer ou reculer finement, touche-la pour lecture / pause. Choisis une forme pour dessiner : elles restent enregistrées sur ce téléphone pour cette vidéo.";
 }
 const VA = {
   S: {}, keep: null, raf: 0,
@@ -1498,7 +1504,18 @@ const VA = {
       else if (a === "undo") { st.draft = null; st.shapes.pop(); this.persist(id); this.draw(id); }
       else if (a === "clear") { st.draft = null; st.shapes = []; this.persist(id); this.draw(id); }
     });
-    v.addEventListener("click", () => { if (!st.tool) { if (v.paused) v.play().catch(() => {}); else v.pause(); } });
+    // Glisser sur la vidéo (sans forme active) : défilement fin, toute la largeur = 2 s ; simple toucher = lecture / pause
+    let sc = null;
+    v.addEventListener("pointerdown", e => { if (st.tool) return; sc = { x: e.clientX, t: v.currentTime, moved: false, was: !v.paused }; v.setPointerCapture(e.pointerId); });
+    v.addEventListener("pointermove", e => { if (!sc || !v.duration) return; const dx = e.clientX - sc.x; if (!sc.moved && Math.abs(dx) < 6) return; if (!sc.moved) { sc.moved = true; v.pause(); }
+      v.currentTime = Math.max(0, Math.min(v.duration, sc.t + dx / stage.clientWidth * Math.min(2, v.duration))); sync(); });
+    v.addEventListener("pointerup", () => { if (!sc) return; if (!sc.moved) { if (v.paused) v.play().catch(() => {}); else v.pause(); } sc = null; });
+    v.addEventListener("pointercancel", () => { sc = null; });
+    // Appui long sur image précédente / suivante : défilement continu
+    w.querySelectorAll('[data-va="step"]').forEach(btn => { let tmr = null, rep2 = null;
+      const stop = () => { clearTimeout(tmr); clearInterval(rep2); };
+      btn.addEventListener("pointerdown", () => { stop(); tmr = setTimeout(() => { rep2 = setInterval(() => { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + Number(btn.dataset.d) / 30)); }, 90); }, 350); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop)); });
     cv.style.pointerEvents = st.tool ? "auto" : "none";
     const pt = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
     let drag = null;
@@ -1579,6 +1596,9 @@ document.addEventListener("click", async e => {
     case "close-go": closeSheet(); break;
     case "add-menu": openAddMenu(); break;
     case "upload-cancel": if (S.uploadTask) S.uploadTask.cancel(); break;
+    case "plan-yes": case "plan-no": { const m = S.data.messages.find(x => x._id === id); if (!m) break; const yes = a === "plan-yes"; b.disabled = true;
+      try { await Store.add("messages", { ref: m.ref, role: "user", text: yes ? "Oui, ajoute ces exercices à mon plan d'entraînement." : "Non merci, pas dans le plan pour l'instant.", at: new Date().toISOString(), status: yes ? "open" : "answered", planReply: m._id, planAdd: yes, drills: m.drills || [] }); toast(yes ? "Demande d'ajout au plan envoyée" : "Noté"); }
+      catch (x) { console.error(x); toast("Envoi impossible"); b.disabled = false; } break; }
     case "imp-reset": S.imp = null; render(); break;
     case "act-per": lsSet("golf-act-per", b.dataset.v); render(); break;
     case "imp-hist-clear": if (!confirm("Effacer tout l'historique de jeu sans carte ? Les cartes ne sont pas touchées.")) break; await Store.set("profile", "main", { playHistory: [] }, true); toast("Historique effacé"); break;
