@@ -23,3 +23,8 @@
 - Import (Plus › Import) : modèle `data/modele-import.xlsx` généré par `python3 tools/modele-import.py` (onglets Parties = une ligne par trou, Entraînements).
   Lecture côté navigateur avec SheetJS embarqué (`js/vendor/xlsx.full.min.js`, chargé à la demande). Doublons (même date + parcours / même date + durée + contenu) écartés ; documents marqués `imported: true`.
   Historique sans carte (onglet Date, Trous, Golf, Notes) → `profile/main.playHistory` [{date, holes, course, notes}] : alimente seulement les trous joués de l'accueil (vue 12 mois / Tout), ignoré si une carte existe le même jour avec le même nombre de trous.
+- Proposition d'ajout au plan : une réponse coach poussée avec `"ask": "plan", "drills": [ids]` dans `answers/<idVideo>.json` affiche sous la réponse « Oui, au plan » / « Non merci ».
+  « Oui » crée un message user `planAdd: true, planReply: <idMessageCoach>, drills` (status open) : ajouter alors une séance à `data/plan.json`
+  (nouvel id `pNNN`, `n` suivant, blocs bâtis sur ces exercices), pousser, puis confirmer en réponse. « Non » crée un message `planAdd: false` déjà `answered`.
+  Toujours terminer une réponse qui propose des exercices par cette proposition.
+- Lecteur vidéo (vaHtml / VA) : ralenti, image par image, glisser sur la vidéo = défilement fin (2 s sur la largeur), luminosité, formes et angles stockés en localStorage `golf-va-<id>`.
