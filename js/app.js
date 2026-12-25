@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.34.0";
+const APP_VERSION = "1.35.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -57,6 +57,7 @@ const IC = {
   clip: '<path d="M20 11.5l-8.3 8.3a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7L9.4 17.5a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
   imp: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v4.5h16V15"/>',
   hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 13h5"/>',
   cam: '<path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v7M9 15l3 3 3-3"/>',
@@ -166,6 +167,7 @@ function startData() {
 async function boot() {
   try {
     const [plan, drills, cat] = await Promise.all([fetchJSON("data/plan.json"), fetchJSON("data/drills.json"), fetchJSON("data/courses.json").catch(() => ({ clubs: [] }))]);
+    fetchJSON("data/pense-bete.json").then(x => { S.memo = x; if (S.user) render(); }).catch(() => {});
     S.catalog = cat.clubs || [];
     S.plan = plan; S.drillList = drills.drills; drills.drills.forEach(d => S.drills[d.id] = d);
   } catch (e) { $("#app").innerHTML = `<p class="muted" style="padding-top:40px">Impossible de charger le plan. Recharge la page.</p>`; return; }
@@ -222,6 +224,7 @@ function render() {
   const head = out.title === false ? "" : `<header class="top"><div style="min-width:0">${out.back ? `<a class="back" href="${out.back[0]}" ${out.back[0] === "#" ? 'data-act="back"' : ""}>← ${esc(out.back[1])}</a>` : `<div class="hello">${esc(out.kicker || fmtDl(iso()))}</div>`}<h1>${out.title || "Objectif Mid-Am 2028"}</h1></div>${out.right || ""}</header>`;
   const tb = (k, l, ic) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}</a>`;
   $("#app").innerHTML = `${head}<main id="view">${out.body}</main><p class="xs muted" style="margin-top:36px">v${APP_VERSION}${DEMO ? " · mode démonstration" : ""}</p>
+    ${S.memo ? `<button class="memo-fab" data-act="memo" aria-label="Pense-bête avant de jouer" title="Pense-bête">${icon("bulb")}</button>` : ""}
     <nav class="tabbar">${tb("tableau", "Accueil", "home")}${tb("plan", "Séances", "cal")}${canEdit() ? `<button class="plus" data-act="add-menu" aria-label="Ajouter">${icon("plus")}</button>` : ""}${tb("parties", "Parties", "flag")}${tb("plus", "Plus", "more")}</nav>`;
   for (const id in keep) { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; }
   if (focusId) { const el = document.getElementById(focusId); if (el && el.matches("input,textarea,select")) el.focus({ preventScroll: true }); }
@@ -1351,6 +1354,22 @@ const FORMS = {
 const NUMERIC = new Set(["duration", "rating", "value"]);
 let editing = null;
 function openSheet(title, html) { $("#sheet-title").textContent = title; $("#sheet-body").innerHTML = html; $("#sheet").hidden = false; }
+/* Pense-bête : synthèse du coach (data/pense-bete.json) + tes derniers ressentis notés dans l'appli */
+function memoHtml(tab) {
+  const m = S.memo || {}, li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
+  const feel = [
+    ...S.data.sessions.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: "Entraînement" })),
+    ...S.data.rounds.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: x.course || "Partie" })),
+    ...completions().filter(c => !c.free && c.feedback).map(c => ({ d: c.date, t: c.feedback, w: "Séance" }))
+  ].sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 3);
+  const body = tab === "train"
+    ? `<ol class="memo-l">${li((m.entrainement || {}).points)}</ol>`
+    : `<span class="lbl">Swing</span><ol class="memo-l">${li((m.partie || {}).swing)}</ol><span class="lbl">Stratégie</span><ul class="memo-l memo-s">${li((m.partie || {}).strategie)}</ul>${(m.partie || {}).avant ? `<p class="memo-avant small">${icon("dumb", "width:16px;height:16px;flex:none")}<span>${esc(m.partie.avant)}</span></p>` : ""}`;
+  return `<div class="memo"><div class="seg memo-tabs"><button type="button" data-act="memo-tab" data-v="round" aria-pressed="${tab !== "train"}">${icon("flag", "width:15px;height:15px")} Avant la partie</button><button type="button" data-act="memo-tab" data-v="train" aria-pressed="${tab === "train"}">${icon("dumb", "width:15px;height:15px")} Avant l'entraînement</button></div>
+    ${body}
+    ${feel.length ? `<span class="lbl">Tes derniers ressentis</span><ul class="memo-f">${feel.map(f => `<li><span class="xs muted">${fmtDs(f.d)} · ${esc(f.w)}</span><span>${esc(String(f.t).replace(/\s+/g, " ").slice(0, 160))}</span></li>`).join("")}</ul>` : ""}
+    <p class="xs muted" style="margin:6px 0 0">Mis à jour par le coach le ${fmtD(m.updated)} · ${esc(m.sources || "")}</p></div>`;
+}
 function openAddMenu() {
   const it = (act, kind, href, ic, col, t, s) => href ? `<a href="${href}" data-act="close-go"><span class="ic" style="background:${col}">${icon(ic)}</span><span>${t}<small>${s}</small></span></a>` : `<button data-act="${act}" data-kind="${kind}"><span class="ic" style="background:${col}">${icon(ic)}</span><span>${t}<small>${s}</small></span></button>`;
   editing = null;
@@ -1603,6 +1622,8 @@ document.addEventListener("click", async e => {
     case "plan-yes": case "plan-no": { const m = S.data.messages.find(x => x._id === id); if (!m) break; const yes = a === "plan-yes"; b.disabled = true;
       try { await Store.add("messages", { ref: m.ref, role: "user", text: yes ? "Oui, ajoute ces exercices à mon plan d'entraînement." : "Non merci, pas dans le plan pour l'instant.", at: new Date().toISOString(), status: yes ? "open" : "answered", planReply: m._id, planAdd: yes, drills: m.drills || [] }); toast(yes ? "Demande d'ajout au plan envoyée" : "Noté"); }
       catch (x) { console.error(x); toast("Envoi impossible"); b.disabled = false; } break; }
+    case "memo": S.memoTab = S.memoTab || "round"; openSheet("Pense-bête", memoHtml(S.memoTab)); break;
+    case "memo-tab": S.memoTab = b.dataset.v; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
     case "imp-reset": S.imp = null; render(); break;
     case "act-per": lsSet("golf-act-per", b.dataset.v); render(); break;
     case "imp-hist-clear": if (!confirm("Effacer tout l'historique de jeu sans carte ? Les cartes ne sont pas touchées.")) break; await Store.set("profile", "main", { playHistory: [] }, true); toast("Historique effacé"); break;

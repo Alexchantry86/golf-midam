@@ -521,3 +521,15 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .eye-cmp li::before{position:absolute;left:0;top:0;font-weight:700}
 .cmp-up li::before{content:"↑";color:#2f6b45}
 .cmp-watch li::before{content:"!";color:#b45309;left:5px}
+/* v1.35 pense-bête */
+.memo-fab{position:fixed;right:max(14px,calc(50% - 300px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;width:46px;height:46px;border-radius:50%;border:0;background:#c9a227;color:#0f2340;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(15,35,64,.25);cursor:pointer}
+.memo-fab .i{width:23px;height:23px;stroke-width:1.9}
+.memo{display:flex;flex-direction:column;gap:8px}
+.memo-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-size:13px}
+.memo .lbl{margin-top:6px}
+.memo-l{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.45}
+.memo-l li::marker{color:#b45309;font-weight:600}
+.memo-s{list-style:disc}
+.memo-avant{display:flex;gap:8px;align-items:flex-start;background:var(--bg);border-radius:10px;padding:9px 11px;margin:4px 0 0}
+.memo-f{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.memo-f li{display:flex;flex-direction:column;gap:1px;border-left:3px solid #c9a227;padding-left:9px}
