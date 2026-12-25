@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.35.0";
+const APP_VERSION = "1.36.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -1355,20 +1355,38 @@ const NUMERIC = new Set(["duration", "rating", "value"]);
 let editing = null;
 function openSheet(title, html) { $("#sheet-title").textContent = title; $("#sheet-body").innerHTML = html; $("#sheet").hidden = false; }
 /* Pense-bête : synthèse du coach (data/pense-bete.json) + tes derniers ressentis notés dans l'appli */
+function memoLists() {   // version du coach, remplacée par ta version modifiée si elle existe (profile.memo)
+  const m = S.memo || {}, ov = (S.profile && S.profile.memo) || null, P = m.partie || {}, E = m.entrainement || {};
+  const L = { swing: P.swing || [], strategie: P.strategie || [], avant: P.avant || "", train: E.points || [] };
+  if (ov) for (const k of ["swing", "strategie", "train"]) if (Array.isArray(ov[k])) L[k] = ov[k]; if (ov && typeof ov.avant === "string") L.avant = ov.avant;
+  return { L, ov, stale: !!(ov && m.updated && ov.at && m.updated > ov.at.slice(0, 10)) };
+}
+function memoEditHtml(tab) {
+  const D = S.memoDraft, sec = (k, t) => `<span class="lbl">${t}</span><div class="memo-ed">${D[k].map((x, i) => `<div class="memo-it"><textarea rows="2" data-memo="${k}" data-i="${i}">${esc(x)}</textarea><button type="button" class="memo-x" data-act="memo-del" data-k="${k}" data-i="${i}" aria-label="Supprimer ce point">×</button></div>`).join("")}
+    <button type="button" class="btn ghost sm memo-add" data-act="memo-add" data-k="${k}">${icon("plus", "width:15px;height:15px")} Ajouter un point</button></div>`;
+  const body = tab === "train" ? sec("train", "Avant l'entraînement") : `${sec("swing", "Swing")}${sec("strategie", "Stratégie")}<span class="lbl">Échauffement</span><textarea rows="2" class="memo-av" data-memo="avant">${esc(D.avant)}</textarea>`;
+  const { ov } = memoLists();
+  return `<div class="memo"><div class="seg memo-tabs"><button type="button" data-act="memo-tab" data-v="round" aria-pressed="${tab !== "train"}">${icon("flag", "width:15px;height:15px")} Avant la partie</button><button type="button" data-act="memo-tab" data-v="train" aria-pressed="${tab === "train"}">${icon("dumb", "width:15px;height:15px")} Avant l'entraînement</button></div>${body}
+    <div class="memo-btns"><button type="button" class="btn navy sm" data-act="memo-save">Enregistrer</button><button type="button" class="btn ghost sm" data-act="memo-cancel">Annuler</button>${ov ? `<button type="button" class="btn ghost sm" data-act="memo-reset">Version du coach</button>` : ""}</div>
+    <p class="xs muted" style="margin:0">Tes modifications restent prioritaires sur la version du coach ; « Version du coach » les efface.</p></div>`;
+}
+function memoSync() { document.querySelectorAll("#sheet-body [data-memo]").forEach(t => { const k = t.dataset.memo; if (k === "avant") S.memoDraft.avant = t.value; else S.memoDraft[k][Number(t.dataset.i)] = t.value; }); }
 function memoHtml(tab) {
-  const m = S.memo || {}, li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
+  if (S.memoDraft) return memoEditHtml(tab);
+  const m = S.memo || {}, li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join(""), { L, ov, stale } = memoLists();
   const feel = [
-    ...S.data.sessions.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: "Entraînement" })),
-    ...S.data.rounds.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: x.course || "Partie" })),
-    ...completions().filter(c => !c.free && c.feedback).map(c => ({ d: c.date, t: c.feedback, w: "Séance" }))
+    ...S.data.sessions.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: "Entraînement", h: "#/entrainement/" + x._id })),
+    ...S.data.rounds.filter(x => x.notes).map(x => ({ d: x.date, t: x.notes, w: x.course || "Partie", h: "#/partie/" + x._id })),
+    ...completions().filter(c => !c.free && c.feedback).map(c => ({ d: c.date, t: c.feedback, w: "Séance", h: "#/seance/" + c.session }))
   ].sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 3);
   const body = tab === "train"
-    ? `<ol class="memo-l">${li((m.entrainement || {}).points)}</ol>`
-    : `<span class="lbl">Swing</span><ol class="memo-l">${li((m.partie || {}).swing)}</ol><span class="lbl">Stratégie</span><ul class="memo-l memo-s">${li((m.partie || {}).strategie)}</ul>${(m.partie || {}).avant ? `<p class="memo-avant small">${icon("dumb", "width:16px;height:16px;flex:none")}<span>${esc(m.partie.avant)}</span></p>` : ""}`;
+    ? `<ol class="memo-l">${li(L.train)}</ol>`
+    : `<span class="lbl">Swing</span><ol class="memo-l">${li(L.swing)}</ol><span class="lbl">Stratégie</span><ul class="memo-l memo-s">${li(L.strategie)}</ul>${L.avant ? `<p class="memo-avant small">${icon("dumb", "width:16px;height:16px;flex:none")}<span>${esc(L.avant)}</span></p>` : ""}`;
   return `<div class="memo"><div class="seg memo-tabs"><button type="button" data-act="memo-tab" data-v="round" aria-pressed="${tab !== "train"}">${icon("flag", "width:15px;height:15px")} Avant la partie</button><button type="button" data-act="memo-tab" data-v="train" aria-pressed="${tab === "train"}">${icon("dumb", "width:15px;height:15px")} Avant l'entraînement</button></div>
+    ${canEdit() ? `<div class="memo-top">${stale ? `<span class="xs memo-stale">Le coach a mis à jour sa version le ${fmtD(m.updated)}</span>` : ov ? `<span class="xs muted">Ta version modifiée</span>` : `<span></span>`}<button type="button" class="btn ghost sm" data-act="memo-edit">${icon("pen", "width:15px;height:15px")} Modifier</button></div>` : ""}
     ${body}
-    ${feel.length ? `<span class="lbl">Tes derniers ressentis</span><ul class="memo-f">${feel.map(f => `<li><span class="xs muted">${fmtDs(f.d)} · ${esc(f.w)}</span><span>${esc(String(f.t).replace(/\s+/g, " ").slice(0, 160))}</span></li>`).join("")}</ul>` : ""}
-    <p class="xs muted" style="margin:6px 0 0">Mis à jour par le coach le ${fmtD(m.updated)} · ${esc(m.sources || "")}</p></div>`;
+    ${feel.length ? `<span class="lbl">Tes derniers ressentis</span><ul class="memo-f">${feel.map(f => `<li><a href="${f.h}" data-act="close-go"><span class="xs muted">${fmtDs(f.d)} · ${esc(f.w)}</span><span>${esc(String(f.t).replace(/\s+/g, " ").slice(0, 160))}</span><span class="memo-go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : ""}
+    <p class="xs muted" style="margin:6px 0 0">${ov ? `Modifié par toi le ${fmtD(String(ov.at).slice(0, 10))} · version du coach du ${fmtD(m.updated)}` : `Mis à jour par le coach le ${fmtD(m.updated)} · ${esc(m.sources || "")}`}</p></div>`;
 }
 function openAddMenu() {
   const it = (act, kind, href, ic, col, t, s) => href ? `<a href="${href}" data-act="close-go"><span class="ic" style="background:${col}">${icon(ic)}</span><span>${t}<small>${s}</small></span></a>` : `<button data-act="${act}" data-kind="${kind}"><span class="ic" style="background:${col}">${icon(ic)}</span><span>${t}<small>${s}</small></span></button>`;
@@ -1622,8 +1640,17 @@ document.addEventListener("click", async e => {
     case "plan-yes": case "plan-no": { const m = S.data.messages.find(x => x._id === id); if (!m) break; const yes = a === "plan-yes"; b.disabled = true;
       try { await Store.add("messages", { ref: m.ref, role: "user", text: yes ? "Oui, ajoute ces exercices à mon plan d'entraînement." : "Non merci, pas dans le plan pour l'instant.", at: new Date().toISOString(), status: yes ? "open" : "answered", planReply: m._id, planAdd: yes, drills: m.drills || [] }); toast(yes ? "Demande d'ajout au plan envoyée" : "Noté"); }
       catch (x) { console.error(x); toast("Envoi impossible"); b.disabled = false; } break; }
-    case "memo": S.memoTab = S.memoTab || "round"; openSheet("Pense-bête", memoHtml(S.memoTab)); break;
-    case "memo-tab": S.memoTab = b.dataset.v; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
+    case "memo": S.memoTab = S.memoTab || "round"; S.memoDraft = null; openSheet("Pense-bête", memoHtml(S.memoTab)); break;
+    case "memo-tab": if (S.memoDraft) memoSync(); S.memoTab = b.dataset.v; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
+    case "memo-edit": { const { L } = memoLists(); S.memoDraft = { swing: [...L.swing], strategie: [...L.strategie], train: [...L.train], avant: L.avant }; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break; }
+    case "memo-add": { memoSync(); S.memoDraft[b.dataset.k].push(""); $("#sheet-body").innerHTML = memoHtml(S.memoTab); const t = [...document.querySelectorAll(`#sheet-body [data-memo="${b.dataset.k}"]`)].pop(); if (t) t.focus(); break; }
+    case "memo-del": memoSync(); S.memoDraft[b.dataset.k].splice(Number(b.dataset.i), 1); $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
+    case "memo-cancel": S.memoDraft = null; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
+    case "memo-save": { memoSync(); const D = S.memoDraft, cl = a => a.map(x => x.trim()).filter(Boolean); b.disabled = true;
+      try { await Store.set("profile", "main", { memo: { swing: cl(D.swing), strategie: cl(D.strategie), train: cl(D.train), avant: D.avant.trim(), at: new Date().toISOString() } }, true); S.memoDraft = null; toast("Pense-bête enregistré"); $("#sheet-body").innerHTML = memoHtml(S.memoTab); }
+      catch (x) { console.error(x); toast("Enregistrement impossible"); b.disabled = false; } break; }
+    case "memo-reset": if (!confirm("Effacer tes modifications et revenir à la version du coach ?")) break;
+      try { await Store.set("profile", "main", { memo: null }, true); S.memoDraft = null; toast("Version du coach rétablie"); $("#sheet-body").innerHTML = memoHtml(S.memoTab); } catch (x) { console.error(x); toast("Impossible"); } break;
     case "imp-reset": S.imp = null; render(); break;
     case "act-per": lsSet("golf-act-per", b.dataset.v); render(); break;
     case "imp-hist-clear": if (!confirm("Effacer tout l'historique de jeu sans carte ? Les cartes ne sont pas touchées.")) break; await Store.set("profile", "main", { playHistory: [] }, true); toast("Historique effacé"); break;
