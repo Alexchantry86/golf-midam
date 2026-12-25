@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.33.0";
+const APP_VERSION = "1.34.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -688,12 +688,16 @@ function coachEye(a, vid) {
   const structured = a.summary || (a.fix || []).length || (a.frames || []).length;
   if (!structured) return a.text ? `<section class="eye"><div class="eye-h"><span class="eye-t">L'œil du coach</span><span class="xs muted">${fmtD(a.at)}</span></div><div class="pre small">${esc(a.text)}</div></section>` : "";
   const fr = (a.frames || []).filter(f => f.url);
-  return `<section class="eye"><div class="eye-h"><span class="eye-t">L'œil du coach</span><span class="xs muted">${fmtD(a.at)}${a.angle ? " · " + esc(a.angle) : ""}</span></div>
+  const cmp = a.compare || {};
+  return `<section class="eye"><div class="eye-h"><span class="eye-t">L'œil du coach</span><span class="eye-hr"><span class="xs muted">${fmtD(a.at)}${a.angle ? " · " + esc(a.angle) : ""}</span>${a.pdf ? `<a class="eye-pdf" href="${esc(a.pdf)}" target="_blank" rel="noopener" download aria-label="Télécharger la synthèse en PDF" title="Synthèse PDF">${icon("doc")}<span>PDF</span></a>` : ""}</span></div>
     ${a.summary ? `<p class="eye-sum">${esc(a.summary)}</p>` : ""}
     ${fr.length ? `<div class="eye-frames">${fr.map((f, i) => `<figure><a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(f.label)}" loading="lazy"></a><figcaption><b>${i + 1}. ${esc(f.label)}</b>${f.note ? `<span>${esc(f.note)}</span>` : ""}</figcaption></figure>`).join("")}</div>` : ""}
     ${(a.good || []).length ? `<div class="eye-b"><span class="lbl">Ce qui va bien</span><ul class="eye-good">${a.good.map(g => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}
     ${(a.fix || []).length ? `<div class="eye-b"><span class="lbl">À corriger · par priorité</span><ol class="eye-fix">${a.fix.map(f => `<li><b>${esc(f.title)}</b>${f.what ? `<span>${esc(f.what)}</span>` : ""}${f.why ? `<span class="muted">${esc(f.why)}</span>` : ""}${vid && canEdit() ? `<button type="button" class="eye-ask" data-act="chat-about" data-id="${vid}" data-t="${esc(f.title)}">Une question sur ce point ?</button>` : ""}</li>`).join("")}</ol></div>` : ""}
     ${(a.drills || []).length ? `<div class="eye-b"><span class="lbl">Exercices</span><div class="eye-drills">${a.drills.map(d => { const x = S.drills[d.id]; return `<a href="${x ? "#/exercice/" + d.id : "#"}"><b>${esc(x ? x.name : d.title || d.id)}</b>${d.cue ? `<span>${esc(d.cue)}</span>` : ""}<i>›</i></a>`; }).join("")}</div></div>` : ""}
+    ${(cmp.better || []).length || (cmp.watch || []).length ? `<div class="eye-b eye-cmp"><span class="lbl">Par rapport aux vidéos précédentes${cmp.ref ? ` · ${esc(cmp.ref)}` : ""}</span>
+      ${(cmp.better || []).length ? `<ul class="cmp-up">${cmp.better.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${(cmp.watch || []).length ? `<ul class="cmp-watch">${cmp.watch.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>` : ""}
     ${a.next ? `<p class="eye-next small"><span class="lbl">Prochaine vidéo</span><br>${esc(a.next)}</p>` : ""}
   </section>`;
 }
