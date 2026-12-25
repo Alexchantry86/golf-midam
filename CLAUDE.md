@@ -10,7 +10,7 @@
   (collection `drillResults`). Après toute modification d'exercice, régénérer les fiches PDF : `node tools/fiches.mjs <node_modules avec @fontsource/fraunces et @fontsource/dm-sans>` → `data/fiches/`.
 - Données et vidéos : pas d'accès réseau direct à Firebase depuis la session. Passer par le dépôt privé
   `Alexchantry86/golf-midam-data` : pousser `requests/<date>.json` → l'Action exporte `export/data.json` et
-  `export/videos/<id>/` ; pousser `analyses/<id>.json` (summary, frames[{label,file,note}], good[], fix[{title,what,why}], drills[{id,cue}], next, text)
+  `export/videos/<id>/` ; pousser `analyses/<id>.json` (summary, frames[{label,file,note}], good[], fix[{title,what,why}], compare{ref,better[],watch[]} (comparaison avec les vidéos précédentes, à toujours remplir), drills[{id,cue}], next, text) ; l'Action génère la synthèse PDF (scripts/pdf.mjs → analysis.pdf, bouton PDF de l'app) ; pousser analyses/_all.txt régénère toutes les analyses
   + images `analyses/<id>/<file>.jpg` → section « L'œil du coach » sous la vidéo (`analyses/<id>.md` reste accepté en texte simple).
   Questions sous les vidéos : collection `messages` (ref `video:<id>`, role user/coach, status open/answered), visible dans l'export ;
   Réponse en direct : Cloud Function `functions/index.js` (coachReply, europe-west9, secret ANTHROPIC_API_KEY dans Secret Manager,
