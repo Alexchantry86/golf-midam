@@ -477,3 +477,26 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .sctype button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:7px 14px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .sctype button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
 .sct{font-size:9px;color:var(--muted);margin-left:1px;vertical-align:baseline}
+/* v1.32 analyse vidéo */
+.va{display:flex;flex-direction:column;gap:8px}
+.va-stage{position:relative;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;max-width:100%}
+.va-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.va-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.va-seek{display:flex;align-items:center;gap:10px}
+.va-seek input{flex:1;min-width:0;accent-color:var(--navy)}
+.va-seek span{flex:none;font-variant-numeric:tabular-nums;min-width:88px;text-align:right}
+.va-row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.va-row::-webkit-scrollbar{display:none}
+.va-b{flex:none;width:34px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.va-b .i{width:18px;height:18px}
+.va-b[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.va-play{background:var(--navy);border-color:var(--navy);color:#fff;width:44px}
+.va-s{flex:none;height:32px;padding:0 9px;border-radius:16px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.va-s[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.va-sep{flex:none;width:1px;height:24px;background:var(--line);margin:0 2px}
+.va-ic{flex:none;display:inline-flex;color:var(--muted)}.va-ic .i{width:18px;height:18px}
+#va-bright{flex:1;min-width:90px;accent-color:#c9a227}
+#va-bv{flex:none;min-width:42px}
+.va-c{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:var(--c);cursor:pointer;padding:0}
+.va-c[aria-pressed="true"]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--navy)}
+.va-help{margin:0}

@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.31.0";
+const APP_VERSION = "1.32.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -63,6 +63,19 @@ const IC = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  pause: '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>',
+  stepb: '<path d="M17 6l-7 6 7 6M7 6v12"/>',
+  stepf: '<path d="M7 6l7 6-7 6M17 6v12"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  sh_line: '<path d="M5 19L19 5"/>',
+  sh_v: '<path d="M12 3v18"/>',
+  sh_h: '<path d="M3 12h18"/>',
+  sh_arrow: '<path d="M4 20L19 5M11 5h8v8"/>',
+  sh_angle: '<path d="M20 19H5L15 5"/><path d="M10 19a5 5 0 0 0-2-4"/>',
+  sh_circle: '<circle cx="12" cy="12" r="8"/>',
+  sh_rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
   flag: '<path d="M6 21V4l11 4-11 4"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   play: '<polygon points="8,5 19,12 8,19" fill="currentColor" stroke="none"/>',
@@ -201,6 +214,7 @@ function render() {
   const p = parts(); const tab = TAB_OF[p[0]] || "tableau";
   const keep = {}; document.querySelectorAll("#view [data-keep]").forEach(el => { if (el.value) keep[el.id] = el.value; });
   const focusId = document.activeElement && document.activeElement.id;
+  VA.save();
   const views = { video: vVideo, tableau: vTableau, plan: vPlan, seance: vSeance, exercice: vExercice, entrainements: vEntrainements, journal: vJournal, import: vImport, entrainement: vEntrainement, cours: vCours, parties: vParties, partie: vPartie, videos: vVideos, plus: vPlus };
   const v = views[p[0]] || vTableau;
   let out; try { out = v(p); } catch (e) { console.error(e); out = { body: `<div class="empty"><b>Erreur d'affichage</b>${esc(e.message)}</div>` }; }
@@ -211,6 +225,7 @@ function render() {
     <nav class="tabbar">${tb("tableau", "Accueil", "home")}${tb("plan", "Séances", "cal")}${canEdit() ? `<button class="plus" data-act="add-menu" aria-label="Ajouter">${icon("plus")}</button>` : ""}${tb("parties", "Parties", "flag")}${tb("plus", "Plus", "more")}</nav>`;
   for (const id in keep) { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; }
   if (focusId) { const el = document.getElementById(focusId); if (el && el.matches("input,textarea,select")) el.focus({ preventScroll: true }); }
+  VA.mount();
 }
 function emptyBox(t, s, btn) { return `<div class="empty"><b>${t}</b>${s}${btn ? `<div style="margin-top:12px">${btn}</div>` : ""}</div>`; }
 
@@ -717,7 +732,7 @@ function vVideo(p) {
   if (!v) return { back: ["#/videos", "Vidéos"], title: "Vidéo", body: `<section class="view">${emptyBox("Vidéo introuvable", "Elle a peut-être été supprimée.")}</section>` };
   const a = v.analysis || {}, ref = videoRefLink(v);
   const body = `<section class="view">
-  <video class="player" src="${esc(v.url)}" controls preload="metadata" playsinline></video>
+  ${vaHtml(v)}
   <div class="meta">${a.status === "done" ? `<span class="pill ok">analysée</span>` : a.status === "requested" ? `<span class="pill warn">analyse en attente</span>` : `<span class="pill">non analysée</span>`}${v.club ? `<span>${esc(v.club)}</span>` : ""}${ref ? `<span>${ref}</span>` : ""}</div>
   ${canEdit() ? `<div class="row" style="gap:6px"><span class="xs muted">Angle :</span><div class="chips" style="margin:0">${["De face", "Down-the-line", "Autre"].map(x => `<button data-act="vid-angle" data-id="${v._id}" data-v="${x}" aria-pressed="${v.angle === x}">${esc(angleLabel(x))}</button>`).join("")}</div></div>` : ""}
   ${v.comment ? `<div class="card"><span class="lbl">Ce que tu voulais qu'on regarde</span><p class="small pre" style="margin:3px 0 0">${esc(v.comment)}</p></div>` : ""}
@@ -1412,6 +1427,127 @@ async function submitVideo(form) {
     if (id) location.hash = "#/partie/" + id;
   }, { passive: true });
 })();
+
+
+/* ---------- Analyse vidéo : ralenti, image par image, luminosité, formes et angles ---------- */
+const VA_TOOLS = [["line", "sh_line", "Ligne (angle avec l'horizontale)"], ["v", "sh_v", "Verticale"], ["h", "sh_h", "Horizontale"], ["angle", "sh_angle", "Angle (3 points)"], ["arrow", "sh_arrow", "Flèche"], ["circle", "sh_circle", "Cercle"], ["rect", "sh_rect", "Rectangle"]];
+const VA_COLORS = ["#facc15", "#ef4444", "#ffffff", "#22c55e"];
+const VA_SPEEDS = [0.1, 0.25, 0.5, 1];
+function vaHtml(v) {
+  const st = VA.st(v._id);
+  return `<div class="va" data-vid="${v._id}">
+  <div class="va-stage"><video id="va-video" src="${esc(v.url)}" preload="metadata" playsinline></video><canvas id="va-canvas"></canvas></div>
+  <div class="va-seek"><input type="range" id="va-seek" min="0" max="1000" step="1" value="0" aria-label="Position dans la vidéo"><span id="va-time" class="xs muted">0,00 s</span></div>
+  <div class="va-row">
+    <button type="button" class="va-b" data-va="step" data-d="-1" aria-label="Image précédente">${icon("stepb")}</button>
+    <button type="button" class="va-b va-play" data-va="play" aria-label="Lecture / pause">${icon("play")}</button>
+    <button type="button" class="va-b" data-va="step" data-d="1" aria-label="Image suivante">${icon("stepf")}</button>
+    <span class="va-sep"></span>
+    ${VA_SPEEDS.map(r => `<button type="button" class="va-s" data-va="rate" data-v="${r}" aria-pressed="${st.rate === r}">${String(r).replace(".", ",")}×</button>`).join("")}
+  </div>
+  <div class="va-row">
+    ${VA_TOOLS.map(([k, ic, l]) => `<button type="button" class="va-b" data-va="tool" data-v="${k}" aria-pressed="${st.tool === k}" aria-label="${l}" title="${l}">${icon(ic)}</button>`).join("")}
+    <span class="va-sep"></span>
+    <button type="button" class="va-b" data-va="undo" aria-label="Annuler la dernière forme">${icon("undo")}</button>
+    <button type="button" class="va-b" data-va="clear" aria-label="Effacer les formes">${icon("trash")}</button>
+  </div>
+  <div class="va-row">
+    <span class="va-ic" aria-hidden="true">${icon("sun")}</span><input type="range" id="va-bright" min="60" max="260" step="5" value="${st.bright}" aria-label="Luminosité"><span id="va-bv" class="xs muted">${st.bright} %</span>
+    <span class="va-sep"></span>
+    ${VA_COLORS.map(c => `<button type="button" class="va-c" data-va="color" data-v="${c}" aria-pressed="${st.color === c}" aria-label="Couleur" style="--c:${c}"></button>`).join("")}
+  </div>
+  <p class="xs muted va-help" id="va-help">${vaHelp(st.tool)}</p>
+</div>`;
+}
+function vaHelp(t) {
+  return { line: "Glisse sur la vidéo pour tracer une ligne : son angle avec l'horizontale s'affiche.", v: "Touche la vidéo pour poser une verticale (axe de la tête, ligne des fesses…).", h: "Touche la vidéo pour poser une horizontale (hauteur de la tête…).", angle: "Glisse du sommet vers le 1er point, puis touche le 2e point : l'angle s'affiche.", arrow: "Glisse pour tracer une flèche.", circle: "Glisse depuis le centre pour tracer un cercle.", rect: "Glisse d'un coin à l'autre." }[t] || "Choisis une forme pour dessiner sur l'image. Les formes restent enregistrées sur ce téléphone pour cette vidéo.";
+}
+const VA = {
+  S: {}, keep: null, raf: 0,
+  st(id) { if (!this.S[id]) { let shapes = []; try { shapes = JSON.parse(localStorage.getItem("golf-va-" + id) || "[]"); } catch (e) {} this.S[id] = { rate: 1, bright: 100, tool: null, color: VA_COLORS[0], shapes, draft: null }; } return this.S[id]; },
+  persist(id) { try { localStorage.setItem("golf-va-" + id, JSON.stringify(this.S[id].shapes)); } catch (e) {} },
+  save() { const v = document.getElementById("va-video"), w = v && v.closest(".va"); this.keep = v ? { id: w.dataset.vid, t: v.currentTime, paused: v.paused } : null; cancelAnimationFrame(this.raf); },
+  mount() {
+    const w = document.querySelector(".va"); if (!w) return;
+    const id = w.dataset.vid, st = this.st(id), v = w.querySelector("#va-video"), cv = w.querySelector("#va-canvas"), stage = w.querySelector(".va-stage"), seek = w.querySelector("#va-seek"), tm = w.querySelector("#va-time");
+    const keep = this.keep && this.keep.id === id ? this.keep : null; this.keep = null;
+    const fmt = t => (Math.round(t * 100) / 100).toFixed(2).replace(".", ",") + " s";
+    const size = () => {
+      const r = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, maxH = Math.min(innerHeight * 0.62, 560), maxW = stage.parentElement.clientWidth;
+      let W = maxW, H = W / r; if (H > maxH) { H = maxH; W = H * r; }
+      stage.style.width = W + "px"; stage.style.height = H + "px";
+      const dpr = devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); this.draw(id);
+    };
+    const sync = () => { if (v.duration) { seek.value = Math.round(v.currentTime / v.duration * 1000); tm.textContent = fmt(v.currentTime) + " / " + fmt(v.duration); } };
+    const loop = () => { sync(); if (!v.paused) this.raf = requestAnimationFrame(loop); };
+    const playIc = () => { w.querySelector(".va-play").innerHTML = icon(v.paused ? "play" : "pause"); };
+    v.playbackRate = st.rate; v.style.filter = `brightness(${st.bright / 100})`;
+    v.addEventListener("loadedmetadata", () => { size(); if (keep) { v.currentTime = keep.t; if (!keep.paused) v.play().catch(() => {}); } sync(); });
+    v.addEventListener("play", () => { playIc(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(loop); });
+    v.addEventListener("pause", () => { playIc(); sync(); });
+    v.addEventListener("seeked", sync); v.addEventListener("ended", playIc);
+    seek.addEventListener("input", () => { if (v.duration) { v.pause(); v.currentTime = seek.value / 1000 * v.duration; } });
+    w.querySelector("#va-bright").addEventListener("input", e => { st.bright = Number(e.target.value); v.style.filter = `brightness(${st.bright / 100})`; w.querySelector("#va-bv").textContent = st.bright + " %"; });
+    w.addEventListener("click", e => {
+      const b = e.target.closest("[data-va]"); if (!b) return; const a = b.dataset.va;
+      if (a === "play") { if (v.paused) v.play().catch(() => {}); else v.pause(); }
+      else if (a === "step") { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + Number(b.dataset.d) / 30)); }
+      else if (a === "rate") { st.rate = Number(b.dataset.v); v.playbackRate = st.rate; w.querySelectorAll('[data-va="rate"]').forEach(x => x.setAttribute("aria-pressed", String(x === b))); }
+      else if (a === "tool") { st.tool = st.tool === b.dataset.v ? null : b.dataset.v; st.draft = null; w.querySelectorAll('[data-va="tool"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === st.tool))); cv.style.pointerEvents = st.tool ? "auto" : "none"; w.querySelector("#va-help").textContent = vaHelp(st.tool); this.draw(id); }
+      else if (a === "color") { st.color = b.dataset.v; w.querySelectorAll('[data-va="color"]').forEach(x => x.setAttribute("aria-pressed", String(x === b))); }
+      else if (a === "undo") { st.draft = null; st.shapes.pop(); this.persist(id); this.draw(id); }
+      else if (a === "clear") { st.draft = null; st.shapes = []; this.persist(id); this.draw(id); }
+    });
+    v.addEventListener("click", () => { if (!st.tool) { if (v.paused) v.play().catch(() => {}); else v.pause(); } });
+    cv.style.pointerEvents = st.tool ? "auto" : "none";
+    const pt = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+    let drag = null;
+    cv.addEventListener("pointerdown", e => {
+      if (!st.tool) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const p0 = pt(e);
+      if (st.tool === "angle" && st.draft && st.draft.stage === 2) { st.draft.c = p0; drag = "angle2"; this.draw(id); return; }
+      if (st.tool === "v" || st.tool === "h") { st.shapes.push({ t: st.tool, a: p0, col: st.color }); this.persist(id); this.draw(id); return; }
+      st.draft = { t: st.tool, a: p0, b: p0, col: st.color, stage: 1 }; drag = "new"; this.draw(id);
+    });
+    cv.addEventListener("pointermove", e => { if (!drag || !st.draft) return; const p1 = pt(e); if (drag === "angle2") st.draft.c = p1; else st.draft.b = p1; this.draw(id); });
+    cv.addEventListener("pointerup", () => {
+      if (!drag || !st.draft) { drag = null; return; } const d = st.draft;
+      if (drag === "angle2") { st.shapes.push({ t: "angle", a: d.a, b: d.b, c: d.c, col: d.col }); st.draft = null; }
+      else if (d.t === "angle") { if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 0.01) { d.stage = 2; d.c = d.b; } else st.draft = null; }
+      else { if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 0.01) st.shapes.push({ t: d.t, a: d.a, b: d.b, col: d.col }); st.draft = null; }
+      drag = null; this.persist(id); this.draw(id);
+    });
+    addEventListener("resize", () => { if (document.body.contains(stage)) size(); }, { once: true });
+    if (v.readyState >= 1) { size(); if (keep) v.currentTime = keep.t; sync(); }
+    playIc();
+  },
+  draw(id) {
+    const cv = document.getElementById("va-canvas"); if (!cv) return; const st = this.st(id), g = cv.getContext("2d"), W = cv.width, H = cv.height, k = W / (cv.clientWidth || W);
+    g.clearRect(0, 0, W, H); g.lineCap = "round"; g.lineJoin = "round";
+    const X = p => [p[0] * W, p[1] * H];
+    const label = (x, y, t, col) => { g.font = `${600} ${13 * k}px "IBM Plex Sans", system-ui, sans-serif`; const m = g.measureText(t).width; g.fillStyle = "rgba(15,23,42,.78)"; g.fillRect(x - 4 * k, y - 15 * k, m + 8 * k, 20 * k); g.fillStyle = col; g.fillText(t, x, y); };
+    const deg = (u, v2) => { const a = Math.atan2(u[1], u[0]) - Math.atan2(v2[1], v2[0]); let d = Math.abs(a * 180 / Math.PI) % 360; return d > 180 ? 360 - d : d; };
+    const one = s => {
+      g.strokeStyle = s.col; g.fillStyle = s.col; g.lineWidth = 3 * k; g.setLineDash([]);
+      const [ax, ay] = X(s.a);
+      if (s.t === "v") { g.setLineDash([10 * k, 7 * k]); g.beginPath(); g.moveTo(ax, 0); g.lineTo(ax, H); g.stroke(); return; }
+      if (s.t === "h") { g.setLineDash([10 * k, 7 * k]); g.beginPath(); g.moveTo(0, ay); g.lineTo(W, ay); g.stroke(); return; }
+      const [bx, by] = X(s.b);
+      if (s.t === "line" || s.t === "arrow" || s.t === "angle") { g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
+      if (s.t === "line") { const a = Math.abs(Math.atan2(-(by - ay), bx - ax) * 180 / Math.PI); const d = a > 90 ? 180 - a : a; label((ax + bx) / 2 + 8 * k, (ay + by) / 2 - 8 * k, Math.round(d) + "°", s.col); }
+      if (s.t === "arrow") { const an = Math.atan2(by - ay, bx - ax), L = 14 * k; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - L * Math.cos(an - 0.45), by - L * Math.sin(an - 0.45)); g.lineTo(bx - L * Math.cos(an + 0.45), by - L * Math.sin(an + 0.45)); g.closePath(); g.fill(); }
+      if (s.t === "circle") { g.beginPath(); g.arc(ax, ay, Math.hypot(bx - ax, by - ay), 0, Math.PI * 2); g.stroke(); }
+      if (s.t === "rect") { g.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); }
+      if (s.t === "angle") {
+        g.beginPath(); g.arc(ax, ay, 4 * k, 0, Math.PI * 2); g.fill();
+        if (s.c) { const [cx, cy] = X(s.c); g.beginPath(); g.moveTo(ax, ay); g.lineTo(cx, cy); g.stroke();
+          const a1 = Math.atan2(by - ay, bx - ax), a2 = Math.atan2(cy - ay, cx - ax), r = 26 * k; let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+          g.lineWidth = 2 * k; g.beginPath(); g.arc(ax, ay, r, a1, a1 + d, d < 0); g.stroke();
+          const mid = a1 + d / 2; label(ax + Math.cos(mid) * (r + 10 * k), ay + Math.sin(mid) * (r + 10 * k) + 5 * k, Math.round(deg([bx - ax, by - ay], [cx - ax, cy - ay])) + "°", s.col); }
+      }
+    };
+    st.shapes.forEach(one); if (st.draft) one(st.draft);
+  }
+};
 
 /* ---------- Infobulle des graphiques (survol souris ou appui au doigt) ---------- */
 (() => {
