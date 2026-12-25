@@ -546,3 +546,4 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .memo-add{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .memo-btns{display:flex;gap:6px;flex-wrap:nowrap;margin-top:8px}
 .memo-btns .btn{white-space:nowrap}
+.memo-btns{position:sticky;bottom:-24px;z-index:2;background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin-top:4px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}

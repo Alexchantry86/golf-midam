@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.36.0";
+const APP_VERSION = "1.36.1";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -1370,6 +1370,14 @@ function memoEditHtml(tab) {
     <div class="memo-btns"><button type="button" class="btn navy sm" data-act="memo-save">Enregistrer</button><button type="button" class="btn ghost sm" data-act="memo-cancel">Annuler</button>${ov ? `<button type="button" class="btn ghost sm" data-act="memo-reset">Version du coach</button>` : ""}</div>
     <p class="xs muted" style="margin:0">Tes modifications restent prioritaires sur la version du coach ; « Version du coach » les efface.</p></div>`;
 }
+async function memoSave() {   // enregistre le brouillon ; renvoie true si écrit
+  memoSync(); const D = S.memoDraft; if (!D) return false; const cl = a => a.map(x => x.trim()).filter(Boolean);
+  const v = { swing: cl(D.swing), strategie: cl(D.strategie), train: cl(D.train), avant: D.avant.trim() }, { L } = memoLists();
+  S.memoDraft = null;
+  if (JSON.stringify(v) === JSON.stringify({ swing: L.swing, strategie: L.strategie, train: L.train, avant: L.avant })) return false;
+  try { await Store.set("profile", "main", { memo: { ...v, at: new Date().toISOString() } }, true); toast("Pense-bête enregistré"); return true; }
+  catch (x) { console.error(x); S.memoDraft = D; toast("Enregistrement impossible" + (x.code ? " · " + x.code : "")); throw x; }
+}
 function memoSync() { document.querySelectorAll("#sheet-body [data-memo]").forEach(t => { const k = t.dataset.memo; if (k === "avant") S.memoDraft.avant = t.value; else S.memoDraft[k][Number(t.dataset.i)] = t.value; }); }
 function memoHtml(tab) {
   if (S.memoDraft) return memoEditHtml(tab);
@@ -1412,7 +1420,7 @@ function openForm(kind, id) {
     <p class="small muted" id="sheet-err" style="margin-top:10px" hidden></p></form>`);
   $("#sheet-form").addEventListener("submit", submitSheet);
 }
-function closeSheet() { $("#sheet").hidden = true; editing = null; }
+function closeSheet() { if (S.memoDraft && document.querySelector("#sheet-body [data-memo]")) memoSave().catch(() => {}); $("#sheet").hidden = true; editing = null; }
 const sheetErr = m => { const e = $("#sheet-err"); e.textContent = m; e.hidden = false; };
 async function submitSheet(e) {
   e.preventDefault(); const { kind, id } = editing; const F = FORMS[kind]; const fd = new FormData(e.target); const data = {};
@@ -1646,9 +1654,7 @@ document.addEventListener("click", async e => {
     case "memo-add": { memoSync(); S.memoDraft[b.dataset.k].push(""); $("#sheet-body").innerHTML = memoHtml(S.memoTab); const t = [...document.querySelectorAll(`#sheet-body [data-memo="${b.dataset.k}"]`)].pop(); if (t) t.focus(); break; }
     case "memo-del": memoSync(); S.memoDraft[b.dataset.k].splice(Number(b.dataset.i), 1); $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
     case "memo-cancel": S.memoDraft = null; $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
-    case "memo-save": { memoSync(); const D = S.memoDraft, cl = a => a.map(x => x.trim()).filter(Boolean); b.disabled = true;
-      try { await Store.set("profile", "main", { memo: { swing: cl(D.swing), strategie: cl(D.strategie), train: cl(D.train), avant: D.avant.trim(), at: new Date().toISOString() } }, true); S.memoDraft = null; toast("Pense-bête enregistré"); $("#sheet-body").innerHTML = memoHtml(S.memoTab); }
-      catch (x) { console.error(x); toast("Enregistrement impossible"); b.disabled = false; } break; }
+    case "memo-save": b.disabled = true; try { await memoSave(); } catch (x) { b.disabled = false; break; } $("#sheet-body").innerHTML = memoHtml(S.memoTab); break;
     case "memo-reset": if (!confirm("Effacer tes modifications et revenir à la version du coach ?")) break;
       try { await Store.set("profile", "main", { memo: null }, true); S.memoDraft = null; toast("Version du coach rétablie"); $("#sheet-body").innerHTML = memoHtml(S.memoTab); } catch (x) { console.error(x); toast("Impossible"); } break;
     case "imp-reset": S.imp = null; render(); break;
