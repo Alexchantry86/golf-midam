@@ -28,3 +28,4 @@
   (nouvel id `pNNN`, `n` suivant, blocs bâtis sur ces exercices), pousser, puis confirmer en réponse. « Non » crée un message `planAdd: false` déjà `answered`.
   Toujours terminer une réponse qui propose des exercices par cette proposition.
 - Lecteur vidéo (vaHtml / VA) : ralenti, image par image, glisser sur la vidéo = défilement fin (2 s sur la largeur), luminosité, formes et angles stockés en localStorage `golf-va-<id>`.
+- Pense-bête (bouton ampoule) : `data/pense-bete.json` (updated, sources, partie{swing[],strategie[],avant}, entrainement{points[]}) rédigé par le coach à partir des dernières analyses, notes d'entraînement, feedbacks de séance et notes de partie (+ stats des 6-10 dernières cartes). Le mettre à jour après chaque nouvelle analyse vidéo ou série de séances ; l'appli y ajoute seule les 3 derniers ressentis notés.
