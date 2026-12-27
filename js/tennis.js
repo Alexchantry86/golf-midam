@@ -376,6 +376,7 @@ window.TennisModule = function (A) {
 
   /* ---------- Démo ---------- */
   function demo(mem) {
+    const injN = lsGet("tennis-demo-notes", null);   // recette : volume (mode démo uniquement)
     mem.tennisNotes = [
       { _id: "tn1", date: "2026-12-20", type: "Cours", duration: 90, themes: ["Service", "Revers"], rating: 4, comment: "Service : lancer de balle plus devant, je frappe enfin vers le haut. 2e balle liftée qui tient à 80 %.\nRevers : prise trop fermée sur les balles basses, à revoir avec Hugo." },
       { _id: "tn2", date: "2026-12-17", type: "Entraînement", duration: 60, themes: ["Retour", "Jeu de jambes"], rating: 3, comment: "Panier retour de service avec Hugo, retours trop courts en revers." },
@@ -399,6 +400,7 @@ window.TennisModule = function (A) {
       M("tm7", "2026-05-03", "Julien Martin", "TC Lambersart", "Dur", "Amical", "3s", [{ me: 3, opp: 6 }, { me: 4, opp: 6 }]),
       M("tm8", "2025-10-12", "Julien Martin", "TC Lambersart", "Indoor", "Interclubs", "3s", [{ me: 6, opp: 3 }, { me: 6, opp: 4 }])
     ];
+    if (Array.isArray(injN)) mem.tennisNotes = injN;
   }
 
   return { view, act, tabbar, sportBtn, fab, demo, judge, scoreTxt, stats, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };

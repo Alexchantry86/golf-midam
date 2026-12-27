@@ -178,7 +178,7 @@ async function boot() {
   } catch (e) { $("#app").innerHTML = `<p class="muted" style="padding-top:40px">Impossible de charger le plan. Recharge la page.</p>`; return; }
   S.draft = lsGet("golf-draft", null);
   window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
-  if (DEMO) { Store = demoStore(); S.user = { email: "démo" }; S.role = "admin"; startData(); render(); return; }
+  if (DEMO) { Store = demoStore(); S.user = { email: "démo" }; S.role = /[?&]lecture=1/.test(location.search) ? "lecture" : "admin"; startData(); render(); return; }
   if (!window.FIREBASE_CONFIG) { $("#app").innerHTML = loginHead() + `<div class="empty"><b>Configuration Firebase en attente</b>Le fichier js/config.js n'est pas encore renseigné. Aperçu possible avec <a href="?demo=1">le mode démonstration</a>.</div>`; return; }
   firebase.initializeApp(window.FIREBASE_CONFIG);
   Store = firebaseStore();
