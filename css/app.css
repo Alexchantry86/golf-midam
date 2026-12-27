@@ -547,3 +547,21 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .memo-btns{display:flex;gap:6px;flex-wrap:nowrap;margin-top:8px}
 .memo-btns .btn{white-space:nowrap}
 .memo-btns{position:sticky;bottom:-24px;z-index:2;background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin-top:4px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}
+
+/* Accueil golf : périodes et synthèse des scores (v2.0) */
+.gper{gap:3px;background:var(--sand);border-radius:12px;padding:3px}
+.gper button{padding:8px 0;font-size:12.5px;min-height:38px;border-radius:9px;white-space:nowrap}
+.sc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sc-h h2{margin:0}
+.sc-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px;margin:8px 0 10px}
+.sc-big{font-family:var(--f-serif);font-size:44px;font-weight:700;line-height:1.05}
+.sc-d{display:inline-block;font-size:13px;border-radius:12px;padding:3px 10px;background:var(--line2);color:var(--ink)}
+.sc-d.ok{background:var(--ok-soft);color:var(--ok)} .sc-d.ko{background:var(--bad-soft);color:var(--bad)}
+.kpis.sc-k{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sc-l{display:flex;flex-direction:column;margin-top:8px;border-top:1px solid var(--line2)}
+.sc-l a{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line2);color:inherit;text-decoration:none;font-size:14px}
+.sc-l .sc-c{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-l b{font-weight:600}
+.sc-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px}
+.kpis.sc-k .kpi .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsc svg,.gact svg{max-width:640px;margin-inline:auto}

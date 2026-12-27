@@ -152,8 +152,9 @@ function demoStore() {
       return { n: i + 1, par: p, score, putts, fw: p === 3 ? null : (r % 3 === 0 ? "L" : r % 5 === 0 ? "R" : "Y"), short: r === 7 ? 1 : 0, pen: r === 9 ? 1 : 0 }; }), cost: "Exemple de données de démonstration." });
   mem.rounds.push({ ...mk("2026-10-10", 1), _id: "r1" }, { ...mk("2026-10-18", 2), _id: "r2" }, { ...mk("2026-10-21", 3), _id: "r3" });
   const nine = r => ({ ...r, holesCount: 9, holesData: r.holesData.slice(0, 9) });
-  [["2026-05-09", 4], ["2026-05-23", 5, 9], ["2026-06-06", 6], ["2026-06-20", 7], ["2026-06-27", 8, 9], ["2026-07-11", 9], ["2026-07-25", 1], ["2026-08-08", 2], ["2026-08-14", 3, 9], ["2026-08-22", 4], ["2026-08-29", 5], ["2026-09-12", 6], ["2026-09-19", 7, 9], ["2026-09-26", 8], ["2026-10-04", 9, 9]]
+  [["2026-05-09", 4], ["2026-05-23", 5, 9], ["2026-06-06", 6], ["2026-06-20", 7], ["2026-06-27", 8, 9], ["2026-07-11", 9], ["2026-07-25", 1], ["2026-08-08", 2], ["2026-08-14", 3, 9], ["2026-08-22", 4], ["2026-08-29", 5], ["2026-09-12", 6], ["2026-09-19", 7, 9], ["2026-09-26", 8], ["2026-10-04", 9, 9], ["2026-11-01", 2], ["2026-11-15", 6], ["2026-11-22", 7], ["2026-12-13", 4], ["2026-12-20", 5, 9]]
     .forEach(([dt, sd, h], k) => { const r = mk(dt, sd); mem.rounds.push({ ...(h ? nine(r) : r), _id: "x" + k }); });
+  const inj = lsGet("golf-demo-rounds", null); if (Array.isArray(inj)) mem.rounds = inj;   // recette : cartes injectées (mode démo uniquement)
   mem.profile.push({ _id: "main", indexHistory: [{ date: "2026-09-01", value: 1.4 }, { date: "2026-10-24", value: 1.0 }] });
   return api;
 }
@@ -395,7 +396,7 @@ function vTableau() {
   <div class="card"><h2>Le parcours jusqu'au Mid-Am</h2><div class="path">${(plan.phases || []).map(x => { const c = x.to < iso() ? "past" : (x.from <= iso() && iso() <= x.to ? "now" : "");
     return `<div class="ms ${c}"><b>${esc(x.name)}</b>${x.indexTarget != null ? ` · index ${n1(x.indexTarget)}` : ""}${x === plan.phases[plan.phases.length - 2] ? '<span class="flag"></span>' : ""}<div class="s">${c === "now" ? "maintenant · " : ""}${fmtD(x.from)} → ${fmtD(x.to)}</div></div>`; }).join("")}</div></div>
   ${sessionsChart()}
-  ${activityChart()}
+  ${golfPeriodBlock()}
   <div class="card"><h2>Trajectoire d'index</h2><div class="chart">${indexChart(target, plan.targetDate)}</div></div>
   </section>`;
   return { kicker: fmtDl(iso()), title: "Bonjour Alexandre", body };
@@ -440,65 +441,114 @@ function sessionsChart() {
   <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Séances réalisées par semaine et retard cumulé">${o}</svg>
   <div class="row xs muted" style="gap:12px;margin-top:4px;flex-wrap:wrap"><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> réalisées</span><span><i style="display:inline-block;width:12px;height:0;border-top:2px dashed #2f6b45;vertical-align:3px"></i> rythme visé</span><span><i style="display:inline-block;width:12px;height:2px;background:#c8372d;vertical-align:3px"></i> retard cumulé (séances)</span></div></div>`;
 }
-function activityChart() {
-  const per = lsGet("golf-act-per", lsGet("golf-act-all", false) ? "all" : "12"), all = per === "all", hist = playHistory(), now = new Date();
-  const first = [...S.data.rounds.map(r => r.date), ...hist.map(x => x.date)].filter(Boolean).sort()[0];
-  let n = { "6": 6, "24": 24 }[per] || 12; if (all && first) { const f = D(first); n = Math.max(12, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1); }
-  const months = []; for (let k = n - 1; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push(iso(d).slice(0, 7)); }
-  const by = Object.fromEntries(months.map(m => [m, { holes: 0, r18: 0, sc: [], tp: [] }]));
-  for (const r of S.data.rounds) { const m = (r.date || "").slice(0, 7); if (!by[m]) continue; const c = roundCalc(r); if (!c.n) continue;
-    const o = by[m]; o.holes += c.n; if (c.n === 18) { o.r18++; o.sc.push(c.score); } o.tp.push((c.score - c.par) * 18 / c.n); }
-  for (const x of hist) { const o = by[(x.date || "").slice(0, 7)], h = Number(x.holes) || 0; if (!o || !h) continue; o.holes += h; if (h === 18) o.r18++; }
-  const tot = months.reduce((a, m) => ({ holes: a.holes + by[m].holes, r18: a.r18 + by[m].r18, sc: a.sc.concat(by[m].sc), tp: a.tp.concat(by[m].tp) }), { holes: 0, r18: 0, sc: [], tp: [] });
-  const PER = [["6", "6 mois"], ["12", "12 mois"], ["24", "2 ans"], ["all", "Tout"]];
-  const seg = `<div class="seg" style="gap:4px;margin-bottom:10px">${PER.map(([v, l]) => `<button type="button" data-act="act-per" data-v="${v}" aria-pressed="${(all ? "all" : String(n === 6 || n === 24 ? n : 12)) === v}" style="padding:5px 2px;font-size:12px">${l}</button>`).join("")}</div>`;
-  const head = `<h2>Activité · ${all && first ? "depuis " + D(months[0] + "-15").toLocaleDateString("fr-FR", { month: "short", year: "numeric" }).replace(".", "") : n === 24 ? "2 ans" : n + " mois"}</h2>${first ? seg : ""}`;
-  if (!tot.holes) return `<div class="card">${head}<p class="small muted">Les trous joués, les parties de 18 trous et le score moyen apparaîtront ici dès ta première carte.</p></div>`;
+/* Périodes d'analyse de l'accueil golf (scores + activité) : 4 sem., 3 mois, 6 mois, 1 an, 2 ans, tout. */
+const GPER = [["4w", "4 sem."], ["3", "3 mois"], ["6", "6 mois"], ["12", "1 an"], ["24", "2 ans"], ["all", "Tout"]];
+const GPER_LAB = { "4w": "4 dernières semaines", "3": "3 derniers mois", "6": "6 derniers mois", "12": "12 derniers mois", "24": "2 dernières années", "all": "depuis le début" };
+const GPER_PREV = { "4w": "les 4 sem. d'avant", "3": "les 3 mois d'avant", "6": "les 6 mois d'avant", "12": "l'année d'avant", "24": "les 2 ans d'avant" };
+function golfPer() { const p = lsGet("golf-act-per", lsGet("golf-act-all", false) ? "all" : "12"); return GPER.some(x => x[0] === p) ? p : "12"; }
+function perRange(per) {
+  const t = iso(), hist = playHistory();
+  const first = [...S.data.rounds.map(r => r.date), ...hist.map(x => x.date)].filter(Boolean).sort()[0] || t;
+  let from, unit;
+  if (per === "4w") { from = iso(new Date(D(t).getTime() - 27 * 864e5)); unit = "week"; }
+  else if (per === "all") { from = first < t ? first : t; unit = daysBetween(from, t) <= 100 ? "week" : "month"; }
+  else { const m = Number(per) || 12, d = D(t); d.setMonth(d.getMonth() - m); d.setDate(d.getDate() + 1); from = iso(d); unit = m <= 3 ? "week" : "month"; }
+  const len = daysBetween(from, t) + 1, prevTo = iso(new Date(D(from).getTime() - 864e5)), prevFrom = iso(new Date(D(from).getTime() - len * 864e5));
+  return { per, from, to: t, unit, prevFrom, prevTo, label: GPER_LAB[per], prevLabel: GPER_PREV[per] || "" };
+}
+function perSeg(per) { return `<div class="seg gper" role="group" aria-label="Période analysée">${GPER.map(([v, l]) => `<button type="button" data-act="act-per" data-v="${v}" aria-pressed="${per === v}">${l}</button>`).join("")}</div>`; }
+const sg1 = v => v == null || !isFinite(v) ? "—" : (v > 0.04 ? "+" : v < -0.04 ? "−" : "") + n1(Math.abs(v));
+const tpCol = v => v <= 0 ? "#2f6b45" : v < 3 ? "#c9a227" : "#c8372d";
+const tpTxt = v => v <= 0 ? "#2f6b45" : v < 3 ? "#8a6d10" : "#c8372d";
+function cardsIn(from, to) {
+  return S.data.rounds.filter(r => r.date && r.date >= from && r.date <= to).map(r => { const c = roundCalc(r); if (!c.n) return null;
+    return { r, id: r._id, date: r.date, n: c.n, score: c.score, par: c.par, tp: (c.score - c.par) * 18 / c.n, full: c.n === 18, course: r.course || "Partie" }; }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+}
+/* Carte « Scores » : moyenne de la période ramenée à 18 trous, graphique un point par carte. */
+function scoresCard(R) {
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-  const W = 360, L = 28, R = 6, cw = (W - L - R) / months.length, bw = Math.min(cw * 0.62, 24), dense = months.length > 12;
-  const sT = 24, sB = 128, bT = 158, bB = 262, H = 280;   // bande score (écart au par / 18 trous) en haut, trous joués en bas
-  const maxH = Math.max(18, ...months.map(m => by[m].holes)); const top = Math.ceil(maxH / 18) * 18;
-  const Y = v => bB - v / top * (bB - bT);
-  const allTp = months.flatMap(m => by[m].tp); if (!allTp.length) allTp.push(0);
-  const lo = Math.min(-1, Math.floor(Math.min(...allTp))) - 0.5, hi = Math.max(2, Math.ceil(Math.max(...allTp))) + 0.5;
-  const YS = v => sT + (v - lo) / (hi - lo) * (sB - sT);   // sous le par en haut
-  const cx = i => L + i * cw + cw / 2;
-  const sgnS = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-  let g = `<text x="0" y="10" font-size="9.5" fill="#0f2340" font-weight="700">SCORE PAR RAPPORT AU PAR · RAMENÉ À 18 TROUS</text><text x="0" y="${bT - 10}" font-size="9.5" fill="#0f2340" font-weight="700">TROUS JOUÉS</text>`;
-  // zones : sous le par (vert pâle) / au-dessus (rouge pâle)
-  g += `<rect x="${L}" y="${sT}" width="${W - L - R}" height="${YS(0) - sT}" fill="#e4efe6" opacity=".6"/><rect x="${L}" y="${YS(0)}" width="${W - L - R}" height="${sB - YS(0)}" fill="#fbe4e1" opacity=".55"/>`;
-  const step = hi - lo > 6 ? 2 : 1;
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${YS(v)}" y2="${YS(v)}" stroke="${v === 0 ? "#0f2340" : "#eadfc8"}" stroke-width="${v === 0 ? 1.2 : 1}"/><text x="${L - 4}" y="${YS(v) + 3}" text-anchor="end" font-size="9" fill="${v === 0 ? "#0f2340" : "#7d7462"}" font-weight="${v === 0 ? 700 : 400}">${v === 0 ? "par" : sgnS(v)}</text>`;
-  months.forEach((m, i) => { const t = by[m].tp; if (!t.length) return; const mn = Math.min(...t), mx = Math.max(...t), av = avg(t), x = cx(i);
-    if (t.length > 1) g += `<line x1="${x}" x2="${x}" y1="${YS(mn)}" y2="${YS(mx)}" stroke="#0f2340" stroke-opacity=".35" stroke-width="${dense ? Math.max(2, Math.min(5, cw * 0.35)) : 5}" stroke-linecap="round"/>`;
-    const col = av <= 0 ? "#2f6b45" : av < 3 ? "#c9a227" : "#c8372d";
-    g += `<circle cx="${x}" cy="${YS(av)}" r="${dense ? Math.max(2.5, Math.min(5.5, cw * 0.4)) : 5.5}" fill="${col}" stroke="#fff" stroke-width="${dense ? 1 : 1.5}"/>`; if (dense) return;
-    const below = YS(av) < sT + 14; g += `<text x="${x}" y="${below ? YS(Math.max(av, mx)) + 15 : YS(Math.min(av, mn)) - 7}" text-anchor="middle" font-size="8.5" fill="${col}" font-weight="700">${sgnS(Math.round(av * 10) / 10)}</text>`; });
-  for (let v = 0; v <= top; v += top > 72 ? 36 : 18) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadfc8"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${v}</text>`;
-  months.forEach((m, i) => { const o = by[m], x = cx(i) - bw / 2;
-    if (o.holes) { g += `<rect x="${x}" y="${Y(o.holes)}" width="${bw}" height="${bB - Y(o.holes)}" rx="2.5" fill="#c9b48c"/>`;
-      if (o.r18) g += `<rect x="${x}" y="${Y(o.r18 * 18)}" width="${bw}" height="${bB - Y(o.r18 * 18)}" rx="2.5" fill="#0f2340"/>`;
-      if (!dense) g += `<text x="${cx(i)}" y="${Y(o.holes) - 4}" text-anchor="middle" font-size="9" fill="#0f2340" font-weight="700">${o.holes}</text>`;
-      if (!dense && o.r18 && bB - Y(o.r18 * 18) > 13) g += `<text x="${cx(i)}" y="${bB - 4}" text-anchor="middle" font-size="8.5" fill="#f3ead8" font-weight="700">${o.r18}×</text>`; }
-    if (!dense) g += `<text x="${cx(i)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#7d7462">${D(m + "-15").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4)}</text>`;
-    else if (m.endsWith("-01") || i === 0) g += `<line x1="${L + i * cw}" x2="${L + i * cw}" y1="${bT}" y2="${bB + 4}" stroke="#d8cbb0"/><text x="${L + i * cw + 2}" y="${H - 4}" font-size="9" fill="#7d7462">${m.endsWith("-01") ? m.slice(0, 4) : ""}</text>`; });
-  // survol : une zone par mois (score + trous) avec le détail chiffré
-  months.forEach((m, i) => { const o = by[m], t = o.tp, r1 = v => sgnS(Math.round(v * 10) / 10), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
-    const l = [D(m + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase()), o.holes ? pl(o.holes, "trou") + " joué" + (o.holes > 1 ? "s" : "") : "Aucun trou joué"];
-    if (o.r18) l.push(`dont ${pl(o.r18, "partie")} de 18 trous${o.holes > o.r18 * 18 ? ` + ${pl(o.holes - o.r18 * 18, "trou")}` : ""}`);
-    if (t.length) l.push(`Score moyen ${r1(avg(t))} (ramené à 18 t.) · ${pl(t.length, "carte")}` + (t.length > 1 ? ` · meilleure ${r1(Math.min(...t))} · moins bonne ${r1(Math.max(...t))}` : ""));
-    if (o.sc.length) l.push(`Score brut moyen sur 18 trous : ${n1(avg(o.sc))}`);
-    g += `<rect x="${L + i * cw}" y="${sT}" width="${cw}" height="${bB - sT}" fill="transparent" data-tip="${esc(l.join("\n"))}" style="cursor:default"/>`; });
-  return `<div class="card">${head}
-  <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">
-    <div class="kpi"><div class="l">Trous</div><div class="v">${n0(tot.holes)}</div><div class="s">joués</div></div>
-    <div class="kpi"><div class="l">Parties 18 t.</div><div class="v">${tot.r18}</div><div class="s">+ ${n0(tot.holes - tot.r18 * 18)} trous</div></div>
-    <div class="kpi"><div class="l">Score / par</div><div class="v">${tot.tp.length ? sgn(avg(tot.tp)) : "—"}</div><div class="s">${tot.sc.length ? "moy. 18 t. : " + n1(avg(tot.sc)) : "ramené à 18 t."}</div></div>
+  const cs = cardsIn(R.from, R.to), prev = R.per === "all" ? [] : cardsIn(R.prevFrom, R.prevTo);
+  const head = `<div class="sc-h"><h2>Scores · ${esc(R.label)}</h2><span class="xs muted">${fmtD(R.from)} – ${fmtD(R.to)}</span></div>`;
+  if (!cs.length) return `<div class="card gsc">${head}<p class="small muted" style="margin:6px 0 0">Aucune carte de score sur cette période${prev.length ? ` (moyenne ${sg1(avg(prev.map(c => c.tp)))} sur ${esc(R.prevLabel)})` : ""}. Choisis une période plus longue ou saisis ta prochaine carte.</p></div>`;
+  const av = avg(cs.map(c => c.tp)), pav = prev.length ? avg(prev.map(c => c.tp)) : null, f18 = cs.filter(c => c.full);
+  const best = f18.length ? f18.reduce((a, c) => c.score - c.par < a.score - a.par ? c : a) : null;
+  const d = pav == null ? null : av - pav, dd = d == null ? "" : Math.abs(d) < 0.05 ? `<span class="sc-d">Comme ${esc(R.prevLabel)} (${sg1(pav)})</span>`
+    : `<span class="sc-d ${d < 0 ? "ok" : "ko"}">${d < 0 ? "↗" : "↘"} ${n1(Math.abs(d))} coup${Math.abs(d) >= 2 ? "s" : ""} ${d < 0 ? "de mieux" : "de plus"} que ${esc(R.prevLabel)} (${sg1(pav)})</span>`;
+  // graphique
+  const W = 360, H = 180, L = 30, Rr = 46, T = 16, B = 160, x0 = D(R.per === "all" ? cs[0].date : R.from).getTime(), x1 = D(R.to).getTime();
+  const tps = cs.map(c => c.tp).concat(pav != null ? [pav] : []), lo = Math.min(-1, Math.floor(Math.min(...tps)) - 1), hi = Math.max(4, Math.ceil(Math.max(...tps)) + 1);
+  const X = s => L + (x1 > x0 ? (D(s).getTime() - x0) / (x1 - x0) : 0.5) * (W - L - Rr), Y = v => T + (v - lo) / (hi - lo) * (B - T);
+  const dense = cs.length > 14, rad = dense ? 3.5 : 5.5;
+  let g = `<rect x="${L}" y="${Y(Math.max(lo, 0))}" width="${W - L - Rr}" height="${B - Y(Math.max(lo, 0))}" fill="#fbe4e1" opacity=".5"/>`;
+  if (lo < 0) g += `<rect x="${L}" y="${T}" width="${W - L - Rr}" height="${Y(0) - T}" fill="#e4efe6" opacity=".6"/>`;
+  const step = hi - lo > 8 ? 4 : 2;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (v !== 0) g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadfc8"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${sgn(v)}</text>`;
+  g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#0f2340" stroke-width="1.2"/><text x="${L - 4}" y="${Y(0) + 3}" text-anchor="end" font-size="9" fill="#0f2340" font-weight="700">par</text>`;
+  // repères de temps
+  const ticks = []; const span = (x1 - x0) / 864e5;
+  if (span <= 40) { for (let t = D(mondayOf(R.from)).getTime(); t <= x1; t += 7 * 864e5) if (t >= x0) ticks.push([iso(new Date(t)), D(iso(new Date(t))).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "")]); }
+  else { const s = D(iso(new Date(x0))); s.setDate(1); s.setMonth(s.getMonth() + 1); const every = span > 800 ? 6 : span > 400 ? 3 : 1;
+    for (let k = 0; s.getTime() <= x1; k++, s.setMonth(s.getMonth() + 1)) if ((s.getMonth()) % every === 0 || every === 1) ticks.push([iso(s), s.toLocaleDateString("fr-FR", every > 1 ? { month: "short", year: "2-digit" } : { month: "short" }).replace(".", "")]); }
+  ticks.forEach(([s, l]) => g += `<line x1="${X(s)}" x2="${X(s)}" y1="${B}" y2="${B + 4}" stroke="#c9b48c"/><text x="${X(s)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="#7d7462">${l}</text>`);
+  const yA = Y(av), yP = pav != null ? (Math.abs(Y(pav) - yA) < 20 ? (Y(pav) >= yA ? yA + 20 : yA - 20) : Y(pav)) : 0;
+  if (pav != null) g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(pav)}" y2="${Y(pav)}" stroke="#9a917f" stroke-dasharray="2 3" stroke-width="1.3"/><text x="${W - Rr + 5}" y="${yP - 1}" font-size="8" fill="#6b6352">avant</text><text x="${W - Rr + 5}" y="${yP + 8}" font-size="9" fill="#6b6352">${sg1(pav)}</text>`;
+  if (cs.length >= 8) { const mv = cs.map((c, i) => { const w = cs.slice(Math.max(0, i - 4), i + 1); return [X(c.date), Y(avg(w.map(z => z.tp)))]; });
+    g += `<polyline points="${mv.map(p => p.join(",")).join(" ")}" fill="none" stroke="#c9b48c" stroke-width="1.6"/>`; }
+  g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(av)}" y2="${Y(av)}" stroke="#0f2340" stroke-dasharray="5 3" stroke-width="1.4"/>`;
+  cs.forEach(c => { const x = X(c.date), y = Y(c.tp), col = tpCol(c.tp);
+    const tip = `${fmtD(c.date)} · ${c.course}\n${c.score} (${sgn(c.score - c.par)}) sur ${c.n} trous${c.full ? "" : ` · ${sgn(c.tp)} ramené à 18`}`;
+    g += `<a href="#/partie/${esc(c.id)}" aria-label="${esc(tip.replace("\n", " · "))}"><circle cx="${x}" cy="${y}" r="${rad + 6}" fill="transparent" data-tip="${esc(tip)}"/><circle cx="${x}" cy="${y}" r="${rad}" fill="${c.full ? col : "#fff"}" stroke="${c.full ? "#fff" : col}" stroke-width="${c.full ? 1.5 : 2.2}" pointer-events="none"/></a>`;
+    if (!dense) g += `<text x="${x}" y="${c.tp >= av ? y + 15 : y - 8}" text-anchor="middle" font-size="9" font-weight="700" fill="${tpTxt(c.tp)}" pointer-events="none">${sgn(Math.round(c.tp * 10) / 10)}</text>`; });
+  g += `<rect x="${W - Rr + 2}" y="${yA - 13}" width="${Rr - 3}" height="26" rx="7" fill="#0f2340"/><text x="${W - Rr / 2 + 0.5}" y="${yA - 2.5}" text-anchor="middle" font-size="8" fill="#c9b48c">moy.</text><text x="${W - Rr / 2 + 0.5}" y="${yA + 8.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${sg1(av)}</text>`;
+  const list = cs.slice().reverse(), shown = list.slice(0, 8);
+  return `<div class="card gsc">${head}
+  <div class="sc-top"><div><div class="xs muted">Score moyen, ramené à 18 trous</div><div class="sc-big">${sg1(av)}</div><div class="xs muted">par rapport au par</div></div>${dd}</div>
+  <div class="kpis sc-k">
+    <div class="kpi"><div class="l">Brut moyen</div><div class="v">${f18.length ? n1(avg(f18.map(c => c.score))) : "—"}</div><div class="s">${f18.length ? `sur ${f18.length} × 18 t.` : "aucun 18 t."}</div></div>
+    <div class="kpi"><div class="l">Meilleure</div><div class="v" style="color:${best ? tpTxt(best.score - best.par) : "inherit"}">${best ? sgn(best.score - best.par) : "—"}</div><div class="s">${best ? `${best.score} · ${fmtD(best.date).replace(/ \d{4}$/, "")}` : "sur 18 t."}</div></div>
+    <div class="kpi"><div class="l">Cartes</div><div class="v">${cs.length}</div><div class="s">${cs.length - f18.length ? `dont ${cs.length - f18.length} de 9 t.` : "sur la période"}</div></div>
   </div>
-  <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Trous joués, parties de 18 trous et score moyen par mois">${g}</svg>
-  <div class="row xs muted" style="gap:14px;margin-top:4px"><span><i style="display:inline-block;width:10px;height:10px;background:#c9b48c;border-radius:2px;vertical-align:-1px"></i> trous joués</span><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> dont parties de 18 trous (n×)</span></div>
+  <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:8px" role="img" aria-label="Score par carte par rapport au par, ${esc(R.label)} : moyenne ${sg1(av)}">${g}</svg>
+  <div class="sc-lg xs muted"><span>● 18 trous</span><span>○ 9 trous ramené à 18</span><span>- - moyenne</span>${pav != null ? "<span>·· période d'avant</span>" : ""}${cs.length >= 8 ? "<span style=\"color:#a0874f\">— moyenne glissante (5 cartes)</span>" : ""}<span>touche un point pour ouvrir la carte</span></div>
+  <div class="sc-l">${shown.map(c => `<a href="#/partie/${esc(c.id)}"><span class="xs muted">${fmtD(c.date).replace(/ \d{4}$/, "")}</span><span class="sc-c">${esc(c.course)}${c.full ? "" : ` · ${c.n} t.`}</span><span class="n">${c.score} <b style="color:${tpTxt(c.tp)}">${sgn(c.score - c.par)}</b></span></a>`).join("")}</div>
+  ${list.length > shown.length ? `<a class="xs" href="#/parties" style="display:block;margin-top:6px">Toutes les parties (${list.length} sur la période)</a>` : ""}
   </div>`;
 }
+/* Activité : trous joués et parties de 18 trous, par semaine (4 sem., 3 mois) ou par mois. */
+function activityChart(R) {
+  const hist = playHistory(), buckets = [];
+  if (R.unit === "week") { for (let t = D(mondayOf(R.from)).getTime(); t <= D(R.to).getTime(); t += 7 * 864e5) { const k = iso(new Date(t)); buckets.push({ k, from: k, to: iso(new Date(t + 6 * 864e5)), lab: D(k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", ""), long: "Semaine du " + fmtD(k) }); } }
+  else { const s = D(R.from); s.setDate(1); const e = D(R.to); for (; s <= e; s.setMonth(s.getMonth() + 1)) { const k = iso(s).slice(0, 7), last = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+    buckets.push({ k, from: k + "-01", to: iso(last), lab: s.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4), long: s.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase()), y: s.getMonth() === 0 ? String(s.getFullYear()) : "" }); } }
+  const inR = d => d && d >= R.from && d <= R.to, bOf = d => buckets.find(b => d >= b.from && d <= b.to);
+  buckets.forEach(b => { b.holes = 0; b.r18 = 0; });
+  for (const r of S.data.rounds) { if (!inR(r.date)) continue; const c = roundCalc(r); if (!c.n) continue; const b = bOf(r.date); if (!b) continue; b.holes += c.n; if (c.n === 18) b.r18++; }
+  for (const x of hist) { const h = Number(x.holes) || 0; if (!inR(x.date) || !h) continue; const b = bOf(x.date); if (!b) continue; b.holes += h; if (h === 18) b.r18++; }
+  const tot = buckets.reduce((a, b) => ({ holes: a.holes + b.holes, r18: a.r18 + b.r18 }), { holes: 0, r18: 0 });
+  const head = `<h2>Activité · ${esc(R.label)}</h2>`;
+  if (!tot.holes) return `<div class="card">${head}<p class="small muted">Aucun trou joué sur cette période.</p></div>`;
+  const W = 360, L = 28, Rr = 6, T = 14, B = 128, H = 146, cw = (W - L - Rr) / buckets.length, bw = Math.min(cw * 0.62, 24), dense = buckets.length > 14;
+  const top = Math.ceil(Math.max(18, ...buckets.map(b => b.holes)) / 18) * 18, Y = v => B - v / top * (B - T), cx = i => L + i * cw + cw / 2;
+  let g = ""; for (let v = 0; v <= top; v += top > 72 ? 36 : 18) g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadfc8"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${v}</text>`;
+  buckets.forEach((b, i) => { const x = cx(i) - bw / 2;
+    if (b.holes) { g += `<rect x="${x}" y="${Y(b.holes)}" width="${bw}" height="${B - Y(b.holes)}" rx="2.5" fill="#c9b48c"/>`;
+      if (b.r18) g += `<rect x="${x}" y="${Y(b.r18 * 18)}" width="${bw}" height="${B - Y(b.r18 * 18)}" rx="2.5" fill="#0f2340"/>`;
+      if (!dense) g += `<text x="${cx(i)}" y="${Y(b.holes) - 4}" text-anchor="middle" font-size="9" fill="#0f2340" font-weight="700">${b.holes}</text>`;
+      if (!dense && b.r18 && B - Y(b.r18 * 18) > 13) g += `<text x="${cx(i)}" y="${B - 4}" text-anchor="middle" font-size="8.5" fill="#f3ead8" font-weight="700">${b.r18}×</text>`; }
+    if (!dense) g += `<text x="${cx(i)}" y="${H - 3}" text-anchor="middle" font-size="${R.unit === "week" && buckets.length > 8 ? 7.5 : 9}" fill="#7d7462">${b.lab}</text>`;
+    else if (b.y || i === 0) g += `<line x1="${L + i * cw}" x2="${L + i * cw}" y1="${T}" y2="${B + 4}" stroke="#d8cbb0"/><text x="${L + i * cw + 2}" y="${H - 3}" font-size="9" fill="#7d7462">${b.y || ""}</text>`;
+    const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+    g += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${B - T}" fill="transparent" data-tip="${esc([b.long, b.holes ? pl(b.holes, "trou") + " joué" + (b.holes > 1 ? "s" : "") : "Aucun trou joué", b.r18 ? `dont ${pl(b.r18, "partie")} de 18 trous` : ""].filter(Boolean).join("\n"))}"/>`; });
+  return `<div class="card gact">${head}
+  <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">
+    <div class="kpi"><div class="l">Trous joués</div><div class="v">${n0(tot.holes)}</div><div class="s">${R.unit === "week" ? "par semaine ci-dessous" : "par mois ci-dessous"}</div></div>
+    <div class="kpi"><div class="l">Parties 18 t.</div><div class="v">${tot.r18}</div><div class="s">+ ${n0(tot.holes - tot.r18 * 18)} trous</div></div>
+  </div>
+  <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Trous joués et parties de 18 trous, ${esc(R.label)}">${g}</svg>
+  <div class="row xs muted" style="gap:14px;margin-top:4px;flex-wrap:wrap"><span><i style="display:inline-block;width:10px;height:10px;background:#c9b48c;border-radius:2px;vertical-align:-1px"></i> trous joués</span><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> dont parties de 18 trous (n×)</span></div>
+  </div>`;
+}
+function golfPeriodBlock() { const R = perRange(golfPer()); return `<div class="gper-w">${perSeg(R.per)}</div>${scoresCard(R)}${activityChart(R)}`; }
 function indexChart(target, tDate) {
   const h = ((S.profile && S.profile.indexHistory) || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   if (!h.length) return `<p class="small muted">Ajoute ton index pour suivre la trajectoire.</p>`;
