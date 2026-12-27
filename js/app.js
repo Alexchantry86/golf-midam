@@ -233,7 +233,7 @@ function render() {
   const head = out.title === false ? "" : `<header class="top"><div style="min-width:0">${out.back ? `<a class="back" href="${out.back[0]}" ${out.back[0] === "#" ? 'data-act="back"' : ""}>← ${esc(out.back[1])}</a>` : `<div class="hello">${esc(out.kicker || fmtDl(iso()))}</div>`}<h1>${out.title || "Objectif Mid-Am 2028"}</h1></div>${out.right || ""}</header>`;
   const tb = (k, l, ic) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}</a>`;
   $("#app").innerHTML = `${head}<main id="view">${out.body}</main><p class="xs muted" style="margin-top:36px">v${APP_VERSION}${DEMO ? " · mode démonstration" : ""}</p>
-    ${isT ? (T.fab ? T.fab() : "") + T.tabbar(p) : `${S.memo ? `<button class="memo-fab" data-act="memo" aria-label="Pense-bête avant de jouer" title="Pense-bête">${icon("bulb")}</button>` : ""}
+    ${isT ? (T.fab ? T.fab(p) : "") + T.tabbar(p) : `${S.memo ? `<button class="memo-fab" data-act="memo" aria-label="Pense-bête avant de jouer" title="Pense-bête">${icon("bulb")}</button>` : ""}
     <nav class="tabbar">${tb("tableau", "Accueil", "home")}${tb("plan", "Séances", "cal")}${canEdit() ? `<button class="plus" data-act="add-menu" aria-label="Ajouter">${icon("plus")}</button>` : ""}${tb("parties", "Parties", "flag")}${tb("plus", "Plus", "more")}</nav>`}`;
   for (const id in keep) { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; }
   if (focusId) { const el = document.getElementById(focusId); if (el && el.matches("input,textarea,select")) el.focus({ preventScroll: true }); }

@@ -321,7 +321,7 @@ window.TennisModule = function (A) {
     const v = { jeu: g("jeu") != null ? lines(g("jeu")) : L.jeu, tactique: g("tactique") != null ? lines(g("tactique")) : L.tactique, avant: g("avant") != null ? g("avant").trim() : L.avant, train: g("train") != null ? lines(g("train")) : L.train, at: new Date().toISOString() };
     try { await store().set("profile", "main", { memoTennis: v }, true); memoEdit = false; memoDraft = null; toast("Pense-bête enregistré"); openMemo(); } catch (x) { console.error(x); toast("Enregistrement impossible"); }
   }
-  function fab() { return `<button class="memo-fab" data-act="t-memo" aria-label="Pense-bête tennis" title="Pense-bête">${icon("bulb")}</button>`; }
+  function fab(p) { if (p && (p[2] === "new" || p[3] === "edit")) return ""; return `<button class="memo-fab" data-act="t-memo" aria-label="Pense-bête tennis" title="Pense-bête">${icon("bulb")}</button>`; }
 
   /* ---------- Coquille : bouton Sports, barre d'onglets, actions ---------- */
   function sportBtn() { return `<a class="btn ghost sm sport-sw" href="#/">${icon("swap", "width:15px;height:15px")} Sports</a>`; }
