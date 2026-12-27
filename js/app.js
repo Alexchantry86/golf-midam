@@ -1,7 +1,7 @@
 /* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "2.0.1";
+const APP_VERSION = "2.0.2";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -244,8 +244,8 @@ function render() {
   VA.mount();
 }
 /* Accueil multisport : deux pictos, rien d'autre. */
-const PICTO_GOLF = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="9" width="46" height="46" rx="13" fill="#0f2340"/><path d="M9 44 Q32 32 55 44 L55 42 L55 48 Q55 55 48 55 L16 55 Q9 55 9 48 Z" fill="#2f6b45"/><path d="M34 17 V39" stroke="#f3ead8" stroke-width="1.8"/><path d="M35 17 L46 21.5 L35 26 Z" fill="#c8372d"/><circle cx="22" cy="44" r="3" fill="#fff"/></svg>';
-const PICTO_TENNIS = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="9" width="46" height="46" rx="13" fill="#c4683e"/><g fill="none" stroke="#fff" stroke-width="1.8"><rect x="18" y="16" width="28" height="32"/><path d="M18 32 H46 M32 22 V42 M22 16 V48 M42 16 V48" /></g><path d="M16 32 H48" stroke="#0f2340" stroke-width="2.4"/><circle cx="41" cy="22" r="4.2" fill="#c9a227" stroke="#0f2340" stroke-width="1"/></svg>';
+const PICTO_GOLF = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10.5" y="10.5" width="43" height="43" rx="12" fill="none" stroke="#0f2340" stroke-width="1.4"/><path d="M11 42 Q32 33 53 42" fill="none" stroke="#0f2340" stroke-width="1.4"/><path d="M34 19 V38" stroke="#0f2340" stroke-width="1.4"/><path d="M34.7 19 L43 22.5 L34.7 26 Z" fill="#b4533f"/><circle cx="23" cy="43.5" r="2" fill="#0f2340"/></svg>';
+const PICTO_TENNIS = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10.5" y="10.5" width="43" height="43" rx="12" fill="none" stroke="#0f2340" stroke-width="1.4"/><g fill="none" stroke="#0f2340" stroke-width="1.1"><rect x="19" y="17" width="26" height="30"/><path d="M23 17 V47 M41 17 V47 M32 24 V40"/></g><path d="M16 32 H48" stroke="#0f2340" stroke-width="1.8"/><circle cx="40" cy="23" r="3.2" fill="#c6a75a"/></svg>';
 function accueilHtml() {
   return `<main class="sports" aria-label="Choisis ton sport"><a class="sport" href="#/tableau">${PICTO_GOLF}<span>Golf</span></a><a class="sport" href="#/tennis">${PICTO_TENNIS}<span>Tennis</span></a></main>
   <p class="xs muted sports-v">v${APP_VERSION}${DEMO ? " · mode démonstration" : ""}</p>`;
