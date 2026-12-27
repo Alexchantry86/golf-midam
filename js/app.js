@@ -1,7 +1,7 @@
 /* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "2.3.0";
+const APP_VERSION = "2.3.1";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -577,7 +577,7 @@ function scoresCard(R, home) {
   let g = `<rect x="${L}" y="${Y(Math.max(lo, 0))}" width="${W - L - Rr}" height="${B - Y(Math.max(lo, 0))}" fill="#fbe4e1" opacity=".5"/>`;
   if (lo < 0) g += `<rect x="${L}" y="${T}" width="${W - L - Rr}" height="${Y(0) - T}" fill="#e4efe6" opacity=".6"/>`;
   const step = hi - lo > 8 ? 4 : 2;
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (v !== 0) g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadfc8"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${sgn(v)}</text>`;
+  for (let v = Math.ceil(lo); v <= hi; v++) if (v !== 0) { const lab = v % step === 0; g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${lab ? "#d9d1c1" : "#e4dccd"}" stroke-width="${lab ? 1 : 0.8}"${lab ? "" : ' stroke-dasharray="3 3"'}/>${lab ? `<text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${sgn(v)}</text>` : ""}`; }   // une ligne à chaque échelon, libellé tous les ${step}
   g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#0f2340" stroke-width="1.2"/><text x="${L - 4}" y="${Y(0) + 3}" text-anchor="end" font-size="9" fill="#0f2340" font-weight="700">par</text>`;
   // repères de temps
   const ticks = []; const span = (x1 - x0) / 864e5;
@@ -593,7 +593,7 @@ function scoresCard(R, home) {
   cs.forEach(c => { const x = X(c.date), y = Y(c.tp), col = tpCol(c.tp);
     const tip = `${fmtD(c.date)} · ${c.course}\n${c.score} (${sgn(c.score - c.par)}) sur ${c.n} trous${c.full ? "" : ` · ${sgn(c.tp)} ramené à 18`}`;
     g += `<a href="#/partie/${esc(c.id)}" aria-label="${esc(tip.replace("\n", " · "))}"><circle cx="${x}" cy="${y}" r="${rad + 6}" fill="transparent" data-tip="${esc(tip)}"/><circle cx="${x}" cy="${y}" r="${rad}" fill="${c.full ? col : "#fff"}" stroke="${c.full ? "#fff" : col}" stroke-width="${c.full ? 1.5 : 2.2}" pointer-events="none"/></a>`;
-    if (!dense) g += `<text x="${x}" y="${c.tp >= av ? y + 15 : y - 8}" text-anchor="middle" font-size="9" font-weight="700" fill="${tpTxt(c.tp)}" pointer-events="none">${sgn(Math.round(c.tp * 10) / 10)}</text>`; });
+  });   // pas de score affiché sur les bulles (le détail est au toucher)
   g += `<rect x="${W - Rr + 2}" y="${yA - 13}" width="${Rr - 3}" height="26" rx="7" fill="#0f2340"/><text x="${W - Rr / 2 + 0.5}" y="${yA - 2.5}" text-anchor="middle" font-size="8" fill="#c9b48c">moy.</text><text x="${W - Rr / 2 + 0.5}" y="${yA + 8.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${sg1(av)}</text>`;
   const list = cs.slice().reverse(), shown = list.slice(0, 8);
   if (home) { return `<div class="card gsc"><div class="sc-h"><span class="xs muted">${fmtD(R.from)} – ${fmtD(R.to)}</span><span class="xs muted">moy. ${sg1(av)}</span></div>
