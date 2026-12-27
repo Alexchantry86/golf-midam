@@ -550,7 +550,7 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 
 /* Accueil golf : périodes et synthèse des scores (v2.0) */
 .gper{gap:3px;background:var(--sand);border-radius:12px;padding:3px}
-.gper button{padding:8px 0;font-size:12.5px;min-height:38px;border-radius:9px;white-space:nowrap}
+.gper button{padding:8px 0;font-size:12.5px;min-height:44px;border-radius:9px;white-space:nowrap}
 .sc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sc-h h2{margin:0}
 .sc-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px;margin:8px 0 10px}
@@ -596,11 +596,11 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .t-form .lbl0{font-size:12.5px;color:var(--muted)}
 .t-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
 @media (max-width:620px){.t-grid2{grid-template-columns:minmax(0,1fr)}}
-.t-chips button{min-height:40px;padding:6px 13px;font-size:14px;color:var(--ink)}
+.t-chips button{min-height:44px;padding:6px 13px;font-size:14px;color:var(--ink)}
 .t-big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .t-rate{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:320px}
 .t-dur{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.t-dur input{width:110px;min-height:40px;padding:6px 10px}
+.t-dur input{width:110px;min-height:44px;padding:6px 10px}
 .t-save{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--card);padding:8px 0 2px;z-index:3}
 .t-save .btn{min-height:46px;min-width:150px}
 .btn.danger{color:var(--red);border-color:var(--red)}
