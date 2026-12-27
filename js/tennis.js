@@ -94,8 +94,149 @@ window.TennisModule = function (A) {
     catch (x) { console.error(x); err.textContent = "Enregistrement impossible" + (x.code ? " · " + x.code : "") + ". Réessaie quand le réseau revient."; err.hidden = false; }
   }
 
-  let onChip = () => {};
-  function matchRow(x) { return `<a class="t-row" href="#/tennis/match/${esc(x._id)}"><span class="t-m"><span>vs ${esc(x.opponent || "?")}</span></span></a>`; }
+  let onChip = (g) => { if (document.getElementById("t-match")) refreshMatch(); };
+  /* ---------- Matchs de simple : score, contrôle, fiche ---------- */
+  const SURF = ["Dur", "Terre battue", "Gazon", "Synthétique", "Indoor"];
+  const KINDS = ["Tournoi", "Interclubs", "Amical", "Entraînement"];
+  const FORMATS = [["3s", "3 sets"], ["2s+stb", "2 sets + super TB"]];
+  const OUTS = [["Terminé", "Terminé"], ["Abandon adversaire", "Abandon adv."], ["Abandon moi", "Abandon moi"], ["Forfait adversaire", "Forfait adv."], ["Forfait moi", "Forfait moi"]];
+  const int = v => v === "" || v == null || !isFinite(Number(v)) ? null : Math.round(Number(v));
+  /* Analyse d'un score : vainqueur et avertissements (jamais bloquants). */
+  function judge(m) {
+    const sets = (m.sets || []).filter(s => s && (s.me != null || s.opp != null)), warn = [], outcome = m.outcome || "Terminé";
+    let sm = 0, so = 0, decidedAt = -1;
+    const need = m.format === "2s+stb" ? 2 : 2;
+    sets.forEach((s, i) => {
+      const lab = s.super ? "Super tie-break" : `Set ${i + 1}`;
+      if (s.me == null || s.opp == null) { warn.push(`${lab} : il manque un score.`); return; }
+      if (decidedAt >= 0) warn.push(`${lab} saisi alors que le match était déjà gagné.`);
+      const hi = Math.max(s.me, s.opp), lo = Math.min(s.me, s.opp);
+      if (s.super) { if (!(hi >= 10 && hi - lo >= 2)) warn.push(`${lab} à ${s.me}-${s.opp} : il se joue en 10 points, 2 d'écart.`); }
+      else if (hi === 6 && lo === 6) warn.push(`${lab} à 6-6 : il manque le tie-break.`);
+      else if (hi === 7 && lo === 6) { if (s.tbMe == null || s.tbOpp == null) warn.push(`${lab} à 7-6 : points du tie-break non saisis.`);
+        else { const th = Math.max(s.tbMe, s.tbOpp), tl = Math.min(s.tbMe, s.tbOpp); if (!(th >= 7 && th - tl >= 2) || (s.tbMe > s.tbOpp) !== (s.me > s.opp)) warn.push(`${lab} : tie-break ${s.tbMe}-${s.tbOpp} incohérent.`); } }
+      else if (!((hi === 6 && lo <= 4) || (hi === 7 && lo === 5))) warn.push(`${lab} à ${s.me}-${s.opp} : score de set inhabituel.`);
+      if (s.me !== s.opp) { if (s.me > s.opp) sm++; else so++; }
+      if (decidedAt < 0 && (sm === need || so === need)) decidedAt = i;
+    });
+    let won = null;
+    if (/adversaire$/.test(outcome)) won = true;
+    else if (/moi$/.test(outcome)) won = false;
+    else { if (!sets.length) warn.push("Aucun set saisi."); else if (sm === so || Math.max(sm, so) < need) warn.push("Le match n'est pas terminé avec ce score : vérifie les sets ou choisis l'issue."); else won = sm > so; }
+    return { won, warn, sm, so };
+  }
+  function scoreTxt(m, html) {
+    const s = (m.sets || []).filter(x => x && x.me != null && x.opp != null).map(x => {
+      if (x.super) return `[${x.me}-${x.opp}]`;
+      const tb = x.tbMe != null && x.tbOpp != null && Math.max(x.me, x.opp) === 7 && Math.min(x.me, x.opp) === 6 ? Math.min(x.tbMe, x.tbOpp) : null;
+      return `${x.me}-${x.opp}${tb != null ? (html ? `<sup>${tb}</sup>` : `(${tb})`) : ""}`; }).join(" ");
+    const o = m.outcome && m.outcome !== "Terminé" ? (/^Forfait/.test(m.outcome) ? "forfait" : "ab.") : "";
+    return [s || (o ? "" : "—"), o].filter(Boolean).join(" ");
+  }
+  function matchRow(x) {
+    const w = x.won === true ? '<span class="w">Gagné</span>' : x.won === false ? '<span class="l">Perdu</span>' : '<small>à compléter</small>';
+    return `<a class="t-row m" href="#/tennis/match/${esc(x._id)}"><span class="t-d"><small>${D(x.date).toLocaleDateString("fr-FR", { weekday: "short" })}</small><b>${D(x.date).getDate()}</b></span>
+      <span class="t-m"><span>vs ${esc(x.opponent || "?")}</span><small>${esc([x.kind, x.surface, x.venue].filter(Boolean).join(" · "))}</small></span>
+      <span class="t-r">${w}<span class="t-sc">${scoreTxt(x, true)}</span></span></a>`;
+  }
+  const lastMatch = () => matches().slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0] || null;
+  function recentOpp() { const seen = []; matches().slice().sort((a, b) => (b.date || "").localeCompare(a.date || "")).forEach(m => { if (m.opponent && !seen.includes(m.opponent)) seen.push(m.opponent); }); return seen; }
+  function scoreGrid(v) {
+    const sets = [0, 1, 2].map(i => (v.sets || [])[i] || {}), stb = v.format === "2s+stb";
+    const cell = (i, side, val, cls = "") => `<input class="t-n ${cls}" inputmode="numeric" pattern="[0-9]*" maxlength="2" data-set="${i}" data-side="${side}" aria-label="${side.startsWith("tb") ? "Tie-break" : i === 2 && stb ? "Super tie-break" : "Set " + (i + 1)} ${/Me$|me/.test(side) ? "moi" : "adversaire"}" value="${val == null ? "" : val}">`;
+    return `<div class="t-score" id="tm-score">${sets.map((s, i) => `<div class="t-set" data-row="${i}"><span class="t-sl">${i === 2 && stb ? "Super TB" : "Set " + (i + 1)}</span>${cell(i, "me", s.me)}<span class="muted">–</span>${cell(i, "opp", s.opp)}</div>
+      <div class="t-set t-tb" data-tb="${i}" hidden><span class="t-sl muted">Tie-break</span>${cell(i, "tbMe", s.tbMe, "sm")}<span class="muted">–</span>${cell(i, "tbOpp", s.tbOpp, "sm")}</div>`).join("")}</div>`;
+  }
+  function readMatch(f) {
+    const g = k => picked(f, k)[0] || "", fmt = g("format") || "3s";
+    const sets = [0, 1, 2].map(i => { const q = s => int((f.querySelector(`[data-set="${i}"][data-side="${s}"]`) || {}).value);
+      const s = { me: q("me"), opp: q("opp") }; if (i === 2 && fmt === "2s+stb") s.super = true;
+      else if (s.me != null && s.opp != null && Math.max(s.me, s.opp) === 7 && Math.min(s.me, s.opp) === 6) { s.tbMe = q("tbMe"); s.tbOpp = q("tbOpp"); }
+      return s; }).filter(s => s.me != null || s.opp != null);
+    return { date: f.querySelector("#tm-date").value, opponent: f.querySelector("#tm-opp").value.trim(), venue: f.querySelector("#tm-venue").value.trim(),
+      surface: g("surface"), kind: g("kind"), format: fmt, outcome: g("outcome") || "Terminé", sets,
+      themes: picked(f, "themes"), rating: Number(picked(f, "rating")[0]) || null, comment: (f.querySelector("#tm-com") || {}).value ? f.querySelector("#tm-com").value.trim() : "" };
+  }
+  function refreshMatch() {
+    const f = document.getElementById("t-match"); if (!f) return; const m = readMatch(f), j = judge(m);
+    [0, 1, 2].forEach(i => { const me = int(f.querySelector(`[data-set="${i}"][data-side="me"]`).value), op = int(f.querySelector(`[data-set="${i}"][data-side="opp"]`).value);
+      const show = !(i === 2 && m.format === "2s+stb") && me != null && op != null && ((Math.max(me, op) === 7 && Math.min(me, op) === 6));
+      f.querySelector(`[data-tb="${i}"]`).hidden = !show;
+      f.querySelector(`[data-row="${i}"] .t-sl`).textContent = i === 2 && m.format === "2s+stb" ? "Super TB" : "Set " + (i + 1); });
+    const res = f.querySelector("#tm-res"), w = f.querySelector("#tm-warn");
+    res.className = "t-res " + (j.won === true ? "ok" : j.won === false ? "ko" : "");
+    res.innerHTML = `<span class="t-big">${j.won === true ? "Victoire" : j.won === false ? "Défaite" : "Score incomplet"}</span><span class="t-sc">${scoreTxt(m, true)}</span>`;
+    w.hidden = !j.warn.length || !f.dataset.tried; w.innerHTML = j.warn.map(esc).join("<br>") + (j.warn.length ? "<br><b>Tu peux corriger ou enregistrer quand même.</b>" : "");
+    const sb = f.querySelector('[data-act="t-match-save"]'); if (sb && !j.warn.length) { sb.textContent = sb.dataset.lab; delete sb.dataset.force; }
+  }
+  function vMatch(p) {
+    const id = p[2], isNew = id === "new", x = isNew ? null : matches().find(m => m._id === id);
+    if (!isNew && !x) return { title: "Match introuvable", back: ["#/tennis", "Journal"], body: A.emptyBox("Match introuvable", "Il a peut-être été supprimé.") };
+    if (!isNew && p[3] !== "edit") return matchView(x);
+    if (!canEdit()) return { title: "Lecture seule", back: ["#/tennis", "Journal"], body: A.emptyBox("Lecture seule", "Ton compte ne permet pas d'ajouter de match.") };
+    const lm = lastMatch(), v = x || { date: iso(), opponent: "", venue: lm ? lm.venue || "" : "", surface: lm ? lm.surface : "", kind: lm ? lm.kind : "", format: lm ? lm.format : "3s", outcome: "Terminé", sets: [], themes: [], rating: null, comment: "" };
+    const opps = recentOpp(), venues = [...new Set(matches().map(m => m.venue).filter(Boolean))], hasNotes = x && ((x.themes || []).length || x.rating || x.comment);
+    const body = `<form class="t-form t-mform" id="t-match" data-id="${isNew ? "" : esc(id)}" onsubmit="return false">
+      <div class="card t-col t-a-id">
+        <div class="f"><label for="tm-opp">Adversaire</label><input id="tm-opp" list="tm-opps" autocomplete="off" value="${esc(v.opponent)}" placeholder="Nom de l'adversaire"><datalist id="tm-opps">${opps.map(o => `<option value="${esc(o)}">`).join("")}</datalist>
+          ${opps.length ? `<div class="chips t-opps">${opps.slice(0, 4).map(o => `<button type="button" data-act="t-opp" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}</div>
+        <div class="t-grid2 eq"><div class="f"><label for="tm-date">Date</label><input id="tm-date" type="date" value="${esc(v.date)}" max="${iso()}"></div>
+          <div class="f"><label for="tm-venue">Club / lieu</label><input id="tm-venue" list="tm-venues" value="${esc(v.venue || "")}" placeholder="Club"><datalist id="tm-venues">${venues.map(o => `<option value="${esc(o)}">`).join("")}</datalist></div></div>
+      </div>
+      <div class="card t-col t-a-sc">
+        <div class="t-sh"><span class="lbl0" style="font-weight:700;color:var(--ink)">Score</span><span class="xs muted">Moi – Adversaire</span></div>
+        ${chipRow("format", FORMATS, v.format || "3s", false, "t-fmt")}
+        ${scoreGrid(v)}
+        <p class="xs muted" style="margin:0">Clavier chiffré, passage automatique à la case suivante. La ligne tie-break apparaît à 7-6.</p>
+        <div class="f"><span class="lbl0">Issue</span>${chipRow("outcome", OUTS, v.outcome || "Terminé", false)}</div>
+        <div class="t-res" id="tm-res"></div>
+        <div class="t-warn" id="tm-warn" hidden></div>
+      </div>
+      <div class="card t-col t-a-sf">
+        <div class="f"><span class="lbl0">Surface${isNew && lm && v.surface ? ' · <span class="w">comme le dernier match</span>' : ""}</span>${chipRow("surface", SURF, v.surface, false)}</div>
+        <div class="f"><span class="lbl0">Type</span>${chipRow("kind", KINDS, v.kind, false)}</div>
+      </div>
+      <details class="card t-col t-notes" ${hasNotes ? "open" : ""}><summary><span>Notes du match<small>thèmes, ressenti, commentaire</small></span></summary>
+        <div class="f"><span class="lbl0">Thèmes</span>${chipRow("themes", THEMES, v.themes || [], true)}</div>
+        <div class="f"><span class="lbl0">Ressenti</span>${chipRow("rating", ["1", "2", "3", "4", "5"], v.rating ? String(v.rating) : "", false, "t-rate")}</div>
+        <div class="f"><label for="tm-com">Commentaire</label><textarea id="tm-com" rows="4" placeholder="Points forts, à travailler…">${esc(v.comment || "")}</textarea></div>
+      </details>
+      <p class="small t-err" id="tm-err" hidden></p>
+      <div class="t-save"><button type="button" class="btn" data-act="t-match-save" data-lab="${isNew ? "Enregistrer le match" : "Enregistrer"}">${isNew ? "Enregistrer le match" : "Enregistrer"}</button>${isNew ? "" : `<a class="btn ghost" href="#/tennis/match/${esc(id)}">Annuler</a>`}</div>
+    </form>`;
+    setTimeout(refreshMatch, 0);
+    return { kicker: "Tennis", title: isNew ? "Nouveau match" : "Modifier le match", back: [isNew ? "#/tennis" : "#/tennis/match/" + id, isNew ? "Journal" : "Match"], body };
+  }
+  async function saveMatch(b) {
+    const f = document.getElementById("t-match"); if (!f) return; const err = f.querySelector("#tm-err"); err.hidden = true;
+    const m = readMatch(f), j = judge(m);
+    if (!m.opponent) { err.textContent = "Indique le nom de l'adversaire."; err.hidden = false; f.querySelector("#tm-opp").focus(); return; }
+    if (!m.date || m.date > iso()) { err.textContent = m.date ? "La date ne peut pas être dans le futur." : "Indique la date du match."; err.hidden = false; return; }
+    if (j.warn.length && !b.dataset.force) { f.dataset.tried = "1"; refreshMatch(); b.dataset.force = "1"; b.textContent = "Enregistrer quand même"; f.querySelector("#tm-warn").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    const v = { ...m, won: j.won };
+    try { const id = f.dataset.id; let nid = id; if (id) await store().set("tennisMatches", id, v, false); else nid = await store().add("tennisMatches", v);
+      toast(j.won === true ? "Victoire enregistrée" : j.won === false ? "Défaite enregistrée" : "Match enregistré"); location.hash = "#/tennis/match/" + nid; }
+    catch (x) { console.error(x); err.textContent = "Enregistrement impossible" + (x.code ? " · " + x.code : "") + "."; err.hidden = false; }
+  }
+  function h2h(name) { return matches().filter(m => m.opponent && m.opponent.toLowerCase() === String(name).toLowerCase()).sort((a, b) => (b.date || "").localeCompare(a.date || "")); }
+  function matchView(x) {
+    const sets = (x.sets || []).filter(s => s.me != null && s.opp != null), j = judge(x), hh = h2h(x.opponent);
+    const cellMe = s => s.me > s.opp ? `<b>${s.me}</b>` : `<span class="lo">${s.me}</span>`, cellOp = s => s.opp > s.me ? `<b>${s.opp}</b>` : `<span class="lo">${s.opp}</span>`;
+    const tb = (s, side) => s.tbMe != null && s.tbOpp != null && !s.super ? `<sup>${side === "me" ? s.tbMe : s.tbOpp}</sup>` : "";
+    const badge = x.won === true ? '<span class="t-badge ok">Victoire</span>' : x.won === false ? '<span class="t-badge ko">Défaite</span>' : '<span class="t-badge">À compléter</span>';
+    const body = `<section class="view t-view t-mview"><div class="t-main">
+      <div class="card t-board"><div class="t-sh">${badge}<span class="xs muted">${esc([x.kind, x.surface, x.venue, (FORMATS.find(f => f[0] === x.format) || [])[1]].filter(Boolean).join(" · "))}</span></div>
+        ${x.outcome && x.outcome !== "Terminé" ? `<p class="small muted" style="margin:0">${esc(x.outcome)}</p>` : ""}
+        ${sets.length ? `<table class="t-tab"><thead><tr><th></th>${sets.map((s, i) => `<th>${s.super ? "Super TB" : "Set " + (i + 1)}</th>`).join("")}</tr></thead>
+        <tbody><tr><td class="t-pl">Moi</td>${sets.map(s => `<td>${cellMe(s)}${tb(s, "me")}</td>`).join("")}</tr><tr><td class="t-pl">${esc(x.opponent)}</td>${sets.map(s => `<td>${cellOp(s)}${tb(s, "opp")}</td>`).join("")}</tr></tbody></table>` : `<p class="small muted">Pas de score saisi.</p>`}
+        ${j.warn.length ? `<p class="xs t-warnt">${j.warn.map(esc).join(" ")}</p>` : ""}</div>
+      ${((x.themes || []).length || x.rating || x.comment) ? `<div class="card t-detail"><b>Notes du match</b>${(x.themes || []).length ? `<div class="chips t-static">${x.themes.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${x.rating ? `<span class="small muted">Ressenti ${x.rating}/5</span>` : ""}${x.comment ? `<p class="t-com">${esc(x.comment)}</p>` : ""}</div>` : ""}
+      ${canEdit() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn ghost" href="#/tennis/match/${esc(x._id)}/edit">Modifier</a></div>` : ""}
+      </div><aside class="t-side"><a class="card t-h2h" href="#/tennis/adversaire/${encodeURIComponent(x.opponent || "")}"><span class="xs muted">Face-à-face avec ${esc(x.opponent)}</span><span class="t-big">${hh.filter(m => m.won === true).length} V · ${hh.filter(m => m.won === false).length} D</span>
+        ${hh.slice(0, 4).map(m => `<span class="t-hl"><span>${fmtD(m.date)}</span><span class="${m.won ? "w" : m.won === false ? "l" : ""}">${scoreTxt(m, false)}</span></span>`).join("")}<span class="xs" style="color:var(--blue)">Fiche adversaire →</span></a></aside>
+      ${canEdit() ? `<div class="t-delw"><button type="button" class="btn ghost" data-act="t-del" data-col="tennisMatches" data-id="${esc(x._id)}">Supprimer le match</button></div>` : ""}</section>`;
+    return { kicker: fmtDs(x.date), title: "vs " + (x.opponent || "?"), back: ["#/tennis", "Journal"], body };
+  }
 
   /* ---------- Coquille : bouton Sports, barre d'onglets, actions ---------- */
   function sportBtn() { return `<a class="btn ghost sm sport-sw" href="#/">${icon("swap", "width:15px;height:15px")} Sports</a>`; }
@@ -119,14 +260,26 @@ window.TennisModule = function (A) {
       case "t-filter": lsSet("tennis-filter", b.dataset.v); render(); return true;
       case "t-add": addMenu(); return true;
       case "t-note-save": saveNote(); return true;
+      case "t-match-save": saveMatch(b); return true;
+      case "t-opp": { const i = document.getElementById("tm-opp"); if (i) { i.value = b.dataset.v; document.getElementById("tm-date").focus(); } return true; }
       case "t-del": { if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Confirmer la suppression"; b.classList.add("danger"); return true; }
         store().del(b.dataset.col, b.dataset.id).then(() => { toast("Supprimé"); location.hash = "#/tennis"; }).catch(x => { console.error(x); toast("Suppression impossible"); }); return true; }
     }
     return false;
   }
-  document.addEventListener("input", e => { if (e.target.id === "tn-dur" && e.target.value) document.querySelectorAll('[data-group="dur"] button').forEach(x => x.setAttribute("aria-pressed", "false")); });
+  document.addEventListener("input", e => {
+    const t = e.target;
+    if (t.id === "tn-dur" && t.value) document.querySelectorAll('[data-group="dur"] button').forEach(x => x.setAttribute("aria-pressed", "false"));
+    if (t.classList && t.classList.contains("t-n")) {   // saisie du score : chiffres seulement, passage automatique
+      t.value = t.value.replace(/\D/g, "").slice(0, 2); refreshMatch();
+      const isSet = t.dataset.side === "me" || t.dataset.side === "opp", f = document.getElementById("t-match"), fmt = f && (picked(f, "format")[0] || "3s");
+      const superT = isSet && t.dataset.set === "2" && fmt === "2s+stb";
+      const done = t.value.length === 2 || (t.value.length === 1 && (isSet && !superT ? true : Number(t.value) >= 2));
+      if (done) { const all = [...document.querySelectorAll("#tm-score .t-n")].filter(x => !x.closest("[hidden]")); const nx = all[all.indexOf(t) + 1]; if (nx) nx.focus(); }
+    } else if (t.closest && t.closest("#t-match")) refreshMatch();
+  });
 
-  const views = { journal: vJournal, note: vNote };
+  const views = { journal: vJournal, note: vNote, match: vMatch };
   function view(p) { const k = p[1] || "journal"; return (views[k] || vJournal)(p); }
 
   /* ---------- Démo ---------- */
@@ -143,9 +296,19 @@ window.TennisModule = function (A) {
       { _id: "tn9", date: "2026-10-15", type: "Match", duration: 60, themes: ["Mental"], rating: 3, comment: "Set d'entraînement contre Hugo, pas de score noté." },
       { _id: "tn10", date: "2026-10-08", type: "Cours", duration: 60, themes: ["Revers", "Coup droit"], rating: 4, comment: "" }
     ];
-    mem.tennisMatches = mem.tennisMatches || [];
+    const M = (id, date, opponent, venue, surface, kind, format, sets, extra = {}) => { const m = { _id: id, date, opponent, venue, surface, kind, format, outcome: "Terminé", sets, themes: [], rating: null, comment: "", ...extra }; m.won = judge(m).won; return m; };
+    mem.tennisMatches = [
+      M("tm1", "2026-12-14", "Julien Martin", "TC Lambersart", "Indoor", "Tournoi", "2s+stb", [{ me: 6, opp: 4 }, { me: 6, opp: 7, tbMe: 5, tbOpp: 7 }, { me: 10, opp: 7, super: true }], { themes: ["Service", "Revers", "Mental"], rating: 4, comment: "Bien servi au 1er set. Perdu le fil après le break au 2e. Super tie-break : jeu long sur son revers, ça a payé." }),
+      M("tm2", "2026-12-06", "Thomas Leroy", "LUC Tennis", "Dur", "Interclubs", "3s", [{ me: 4, opp: 6 }, { me: 7, opp: 6, tbMe: 7, tbOpp: 5 }, { me: 3, opp: 6 }], { themes: ["Retour"], rating: 3, comment: "Trop de fautes en retour au 3e set." }),
+      M("tm3", "2026-11-29", "Nicolas Dubois", "TC Marcq-en-Barœul", "Terre battue", "Amical", "2s+stb", [{ me: 6, opp: 2 }, { me: 6, opp: 3 }]),
+      M("tm4", "2026-10-18", "Hugo Petit", "TC Lambersart", "Indoor", "Entraînement", "3s", [{ me: 6, opp: 3 }, { me: 6, opp: 4 }]),
+      M("tm5", "2026-09-07", "Maxime Lefebvre", "LUC Tennis", "Dur", "Tournoi", "3s", [{ me: 6, opp: 7, tbMe: 4, tbOpp: 7 }, { me: 4, opp: 6 }]),
+      M("tm6", "2026-06-14", "Nicolas Dubois", "TC Marcq-en-Barœul", "Terre battue", "Interclubs", "3s", [{ me: 6, opp: 4 }, { me: 3, opp: 6 }, { me: 6, opp: 2 }]),
+      M("tm7", "2026-05-03", "Julien Martin", "TC Lambersart", "Dur", "Amical", "3s", [{ me: 3, opp: 6 }, { me: 4, opp: 6 }]),
+      M("tm8", "2025-10-12", "Julien Martin", "TC Lambersart", "Indoor", "Interclubs", "3s", [{ me: 6, opp: 3 }, { me: 6, opp: 4 }])
+    ];
   }
 
-  return { view, act, tabbar, sportBtn, demo, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };
+  return { view, act, tabbar, sportBtn, demo, judge, scoreTxt, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };
 };
 })();
