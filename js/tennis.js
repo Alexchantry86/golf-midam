@@ -89,9 +89,11 @@ window.TennisModule = function (A) {
     if (!(date && type) && !comment) { err.textContent = "Indique au moins la date et le type, ou un commentaire."; err.hidden = false; return; }
     if (date > iso()) { err.textContent = "La date ne peut pas être dans le futur."; err.hidden = false; return; }
     const v = { date: date || iso(), type: type || "Entraînement", duration: dur, themes, rating, comment };
+    if (saving) return; saving = true;
     try { const id = f.dataset.id; if (id) await store().set("tennisNotes", id, v, true); else await store().add("tennisNotes", v);
       toast("Note enregistrée"); location.hash = "#/tennis"; }
     catch (x) { console.error(x); err.textContent = "Enregistrement impossible" + (x.code ? " · " + x.code : "") + ". Réessaie quand le réseau revient."; err.hidden = false; }
+    finally { setTimeout(() => { saving = false; }, 800); }
   }
 
   let onChip = (g) => { if (document.getElementById("t-match")) refreshMatch(); };
@@ -214,6 +216,7 @@ window.TennisModule = function (A) {
     if (!m.date || m.date > iso()) { err.textContent = m.date ? "La date ne peut pas être dans le futur." : "Indique la date du match."; err.hidden = false; return; }
     if (j.warn.length && !b.dataset.force) { f.dataset.tried = "1"; refreshMatch(); b.dataset.force = "1"; b.textContent = "Enregistrer quand même"; f.querySelector("#tm-warn").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     const v = { ...m, won: j.won };
+    if (saving) return; saving = true; setTimeout(() => { saving = false; }, 1500);
     try { const id = f.dataset.id; let nid = id; if (id) await store().set("tennisMatches", id, v, false); else nid = await store().add("tennisMatches", v);
       toast(j.won === true ? "Victoire enregistrée" : j.won === false ? "Défaite enregistrée" : "Match enregistré"); location.hash = "#/tennis/match/" + nid; }
     catch (x) { console.error(x); err.textContent = "Enregistrement impossible" + (x.code ? " · " + x.code : "") + "."; err.hidden = false; }
@@ -338,9 +341,10 @@ window.TennisModule = function (A) {
   // Enregistrer dès l'appui : la fermeture du clavier déplace les boutons collés en bas (sinon il faut toucher deux fois).
   const PD = ["t-note-save", "t-match-save", "t-memo-save"];
   document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest("[data-act]"); if (!b || !PD.includes(b.dataset.act)) return;
-    e.preventDefault(); b.dataset.pd = String(Date.now()); act(b.dataset.act, b, true); });
+    e.preventDefault(); pdAt = Date.now(); act(b.dataset.act, b, true); });
+  let pdAt = 0, saving = false;   // l'enregistrement re-dessine le formulaire : le « click » qui suit tombe sur un nouveau bouton, d'où un garde global (pas sur l'élément)
   function act(a, b, fromPD) {
-    if (!fromPD && PD.includes(a) && b.dataset.pd && Date.now() - Number(b.dataset.pd) < 1500) return true;   // clic qui suit l'appui déjà traité
+    if (!fromPD && PD.includes(a) && Date.now() - pdAt < 1500) return true;   // clic qui suit l'appui déjà traité
     switch (a) {
       case "t-chip": { const g = b.closest("[data-group]"); if (!g) return true;
         if (g.dataset.multi) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
