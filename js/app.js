@@ -1,7 +1,7 @@
 /* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -419,21 +419,17 @@ function homeStats(R) {
   const by = k => st.scrBy[k].o ? st.scrBy[k].n / st.scrBy[k].o * 100 : null;
   return { ...st, scrChip: by("chip"), scrWedge: by("wedge"), scrBunker: by("bunker") };
 }
-function sectRow(st, [k, lab, unit, dir, t0]) {
+function sectRow(st, [k, lab, unit, dir, t0]) {   // K1 : tableau aligné indicateur / toi / cible / écart
   const t = ((S.plan && S.plan.targets) || {})[k] ?? t0, v = st ? st[k] : null, isP = unit === "%";
-  const fmt = x => isP ? pct(x) : n1(x);
-  let sub = "";
-  if (st && k === "fw" && st.fwO) sub = `${st.fwH} / ${st.fwO}${st.fwL != null ? ` · ratés ← ${pct(st.fwL)} · ${pct(st.fwR)} →` : ""}`;
-  else if (st && k === "gir" && v != null) sub = `${pct(v / 18 * 100)} des trous`;
-  else if (st && k === "putts" && st.three != null) sub = `dont 3-putts ${n1(st.three)}`;
-  else if (st && k === "scr" && st.scrO) sub = `${st.scrN} / ${st.scrO}`;
-  else if (st && k.startsWith("scr") && k !== "scr") { const b = st.scrBy[{ scrChip: "chip", scrWedge: "wedge", scrBunker: "bunker" }[k]]; sub = b.o ? `${b.n} / ${b.o}` : "aucun coup renseigné"; }
+  const fmt = x => x == null ? "—" : isP ? Math.round(x) + " %" : n1(x);
+  let cnt = "";
+  if (st && k === "fw" && st.fwO) cnt = `${st.fwH} / ${st.fwO}`;
+  else if (st && k === "scr" && st.scrO) cnt = `${st.scrN} / ${st.scrO}`;
+  else if (st && k.startsWith("scr") && k !== "scr") { const b = st.scrBy[{ scrChip: "chip", scrWedge: "wedge", scrBunker: "bunker" }[k]]; if (b.o) cnt = `${b.n} / ${b.o}`; }
   let gp = "";
-  if (v != null) { const d = v - t, ok = dir === "high" ? d >= -0.001 : d <= 0.001, ad = Math.abs(d);
-    const txt = (d > 0.04 ? "+" : d < -0.04 ? "−" : "") + (isP ? Math.round(ad) + " pts" : n1(ad));
-    gp = `<span class="hgap ${ok ? "ok" : "ko"}">${ok ? "✓ " : ""}${txt}</span>`; }
-  return `<a class="hrow" href="#/parties/perf"${sub ? ` title="${esc(sub)}"` : ""}><span class="hrl">${lab}${sub && k.startsWith("scr") ? ` <span class="xs muted">${sub.includes("aucun") ? "" : sub}</span>` : ""}</span>
-    <span class="hrv"><b>${fmt(v)}</b><span class="xs muted">/ ${fmt(t)}</span>${gp || '<span class="hgap nil"></span>'}</span></a>`;
+  if (v != null) { const better = dir === "high" ? v - t : t - v, ok = better >= -0.001, ad = Math.abs(better), q = isP ? Math.round(ad) + " pts" : n1(ad);
+    gp = ok ? `<span class="hgap ok">✓ +${q}</span>` : `<span class="hgap ko">${dir === "high" ? "↑" : "↓"} ${q}</span>`; }
+  return `<tr data-href="#/parties/perf"><td class="kl"><a href="#/parties/perf">${lab}</a>${cnt ? ` <span class="kc">${cnt}</span>` : ""}</td><td class="kv">${fmt(v)}</td><td class="kt">${fmt(t)}</td><td class="ke">${gp}</td></tr>`;
 }
 function homeActivity(R) {
   const cs = cardsIn(R.from, R.to), hist = playHistory().filter(x => x.date >= R.from && x.date <= R.to);
@@ -446,11 +442,12 @@ function homeActivity(R) {
   const W = 340, H = 92, L = 4, cw = (W - 2 * L) / Math.max(1, shown.length), bw = Math.min(28, cw * .6), mx = Math.max(18, ...shown.map(b => val[b].h));
   const lab = b => R.unit === "week" ? D(b).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "") : D(b + "-15").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4);
   const every = shown.length > 8 ? 2 : 1;
-  const g = shown.map((b, i) => { const o = val[b], x = L + i * cw + (cw - bw) / 2, h = o.h / mx * 54;
-    return `${o.h ? `<rect x="${x}" y="${70 - h}" width="${bw}" height="${h}" rx="3" fill="${o.f ? "#0f2340" : "#c5c8cf"}"/><text x="${x + bw / 2}" y="${66 - h}" text-anchor="middle" font-size="9.5" fill="#0f2340">${o.h}</text>` : ""}${(shown.length - 1 - i) % every ? "" : `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="#7d7462">${lab(b)}</text>`}`; }).join("");
+  const g = shown.map((b, i) => { const o = val[b], x = L + i * cw + (cw - bw) / 2, h = o.h / mx * 54, hf = Math.min(h, o.f * 18 / mx * 54);   // trous joués (sable) dont parties de 18 trous (marine, n×)
+    return `${o.h ? `<rect x="${x}" y="${70 - h}" width="${bw}" height="${h}" rx="3" fill="#c9b48c"/>${o.f ? `<rect x="${x}" y="${70 - hf}" width="${bw}" height="${hf}" rx="3" fill="#0f2340"/>${hf > 12 && bw >= 14 ? `<text x="${x + bw / 2}" y="67" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">${o.f}×</text>` : ""}` : ""}<text x="${x + bw / 2}" y="${66 - h}" text-anchor="middle" font-size="9.5" fill="#0f2340">${o.h}</text>` : ""}${(shown.length - 1 - i) % every ? "" : `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="#7d7462">${lab(b)}</text>`}`; }).join("");
   const n9 = items.filter(x => x.holes === 9).length;
   return `<div class="card hcard"><div class="hk"><div><span class="hnum">${holes}</span><span class="xs muted">trous joués</span></div><div><span class="hnum">${n18}</span><span class="xs muted">parties de 18 t.</span></div><div><span class="hnum">${n9}</span><span class="xs muted">parties de 9 t.</span></div></div>
-    ${holes ? `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Trous joués par ${R.unit === "week" ? "semaine" : "mois"}">${g}</svg>` : `<p class="xs muted" style="margin:4px 0 0">Aucun trou joué sur cette période.</p>`}</div>`;
+    ${holes ? `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Trous joués par ${R.unit === "week" ? "semaine" : "mois"}, dont parties de 18 trous">${g}</svg>
+    <div class="row xs muted" style="gap:14px;margin-top:2px"><span><i style="display:inline-block;width:10px;height:10px;background:#c9b48c;border-radius:2px;vertical-align:-1px"></i> trous joués</span><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> dont parties de 18 trous (n×)</span></div>` : `<p class="xs muted" style="margin:4px 0 0">Aucun trou joué sur cette période.</p>`}</div>`;
 }
 function homeRhythm(R, today) {
   const g = goal(), [cls, lab] = paceOf(g), cs = completions().filter(c => c.date >= R.from && c.date <= R.to), n = cs.reduce((a, c) => a + credit(c), 0);
@@ -476,7 +473,7 @@ function homeGolf(R, today) {
       <div class="xs muted">${cs.length} carte${cs.length > 1 ? "s" : ""}${f18.length ? ` · brut moyen ${n1(avg(f18.map(c => c.score)))}` : ""}</div>
       ${d != null && Math.abs(d) >= 0.05 ? `<span class="hgap ${d < 0 ? "ok" : "ko"}" style="margin-top:8px">${d < 0 ? "↓" : "↑"} ${n1(Math.abs(d))} ${d < 0 ? "de mieux" : "de plus"} que ${esc(R.prevLabel)}</span>` : d != null ? `<span class="xs muted">comme ${esc(R.prevLabel)}</span>` : ""}</div>`;
   const st = homeStats(R);
-  const sect = `<div class="card hlist">${SECT.map(([gname, rows]) => `<div class="hgrp">${gname}</div>${rows.map(r => sectRow(st, r)).join("")}`).join("")}</div>`;
+  const sect = `<div class="card hlist"><table class="ktab"><thead><tr><th>Indicateur</th><th>Toi</th><th>Cible</th><th>Écart</th></tr></thead><tbody>${SECT.map(([gname, rows]) => `<tr class="kg"><td colspan="4">${gname}</td></tr>${rows.map(r => sectRow(st, r)).join("")}`).join("")}</tbody></table></div>`;
   return `${perSeg(R.per)}<div class="hgrid"><div class="ha-f">${form}</div>
   <div class="ha-s"><div class="hsec"><span>Secteurs de jeu · écart à la cible</span><a href="#/parties/perf">Détail</a></div>${st ? "" : `<p class="xs muted" style="margin:0 2px 6px">Pas de carte sur la période : les valeurs apparaîtront avec ta prochaine partie.</p>`}${sect}</div>
   <div class="ha-a"><div class="hsec"><span>Activité</span><a href="#/parties/stats">Stats</a></div>${homeActivity(R)}</div>
@@ -1784,6 +1781,7 @@ const VA = {
 
 /* ---------- Événements ---------- */
 document.addEventListener("click", async e => {
+  const tr = e.target.closest("tr[data-href]"); if (tr && !e.target.closest("a")) { location.hash = tr.dataset.href; return; }
   const seg = e.target.closest(".seg button[data-v]:not([data-act])");
   if (seg) { seg.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === seg))); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
