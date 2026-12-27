@@ -1,7 +1,7 @@
 /* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "2.0.2";
+const APP_VERSION = "2.1.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -284,8 +284,9 @@ function roundCalc(r) {
   }
   return o;
 }
-function statsOf(rounds) {
-  const r = [...rounds].sort(byDateDesc).slice(0, 10); if (!r.length) return null;
+function statsOf(rounds) { return aggStats([...rounds].sort(byDateDesc).slice(0, 10)); }
+function aggStats(r) {
+  if (!r.length) return null;
   const t = { n: 0, holes: 0, fwHit: 0, fwPoss: 0, missL: 0, missR: 0, gir: 0, scrOpp: 0, scr: 0, putts: 0, puttsN: 0, three: 0, short: 0, pen: 0, toPar: [], score18: [], scrBy: { chip: { n: 0, o: 0 }, wedge: { n: 0, o: 0 }, bunker: { n: 0, o: 0 } } };
   for (const x of r) {
     const c = roundCalc(x); if (!c.n) continue; t.n++; t.holes += c.n;
@@ -392,35 +393,101 @@ function vTableau() {
   const G0 = goal(), pPlan = Math.min(1, G0.done / G0.target), [paceCls, paceLab] = paceOf(G0);
   const todayDone = plan.sessions.filter(x => doneToday(x.id));
   const today = todayDone[0] || (sessionOrder(plan.sessions)[0] || {}).s;
-  const since = iso(new Date(Date.now() - 30 * 864e5)); const mins = practiceLog().filter(p => p.date >= since && p.date <= iso()).reduce((s, p) => s + (p.min || 0), 0);
-  const st = statsOf(S.data.rounds), GA = st ? gaps(st).filter(g => g.v != null) : [];
-  const G = [...["fw", "putts"].map(k => GA.find(g => g.k === k)).filter(Boolean), ...GA.filter(g => g.k !== "fw" && g.k !== "putts").slice(0, 3)];
   const ph = currentPhase(); const pend = S.data.videos.filter(v => v.analysis && v.analysis.status === "requested").length;
-  const doneBlocks = today ? doneOf(today).filter(Boolean).length : 0;
   const body = `<section class="view">
   <div class="ringcard">${ring(pIdx, pPlan, ci ? n1(ci.value) : "—")}
     <div><div class="sm">Index actuel → cible</div><div class="big">${ci ? n1(ci.value) : "—"} → <span class="red">${n1(target)}</span></div>
     <div class="sm">${ci ? `${n1(ci.value - target)} coups à gagner · ` : ""}<b style="color:var(--red)">${n0(left)} jours</b> avant la clôture des inscriptions · ${nf1(G0.done)}/${G0.target} séances</div>
     ${canEdit() ? `<button class="btn ghost sm" style="margin-top:6px" data-act="form" data-kind="index">Mettre à jour l'index</button>` : ""}</div></div>
-  ${today ? `<a class="hero" href="#/seance/${today.id}"><span class="lb">${doneToday(today.id) ? "Faite aujourd'hui" : "Suggestion : la moins pratiquée"} · ${n0(today.duration)} min</span>
-    <span class="t">${esc(today.title)}</span><span class="ch"><span>${today.blocks.length} exercice${today.blocks.length > 1 ? "s" : ""}</span>${sessionTags(today).map(t => `<span>${t}</span>`).join("")}<span>${paceLab}</span></span>
-    ${doneBlocks ? `<span class="pg"><i style="width:${doneBlocks / today.blocks.length * 100}%"></i></span>` : ""}
-    <span class="cta">${doneToday(today.id) ? "Voir la séance" : doneBlocks ? "Continuer la séance" : "Commencer la séance"}</span></a>` : ""}
-  <div class="sec"><span>Ce qu'il faut travailler</span><a href="#/parties/perf">Détail</a></div>
-  <div class="tiles">${G.map(g => { const fw = g.k === "fw" && st.fwN != null; return `<a class="tile" href="#/parties/perf"><div class="l">${fw ? "Fairways touchés /18" : esc(g.short)}</div><div class="v">${fw ? `${n1(st.fwN)}<small> / ${n0(st.fwP)}</small>` : fmtVal(g, g.v)}</div><div class="s ${gapCls(g.g)}">${fw ? pct(g.v) + " · " : ""}${g.g <= 0 ? "au niveau +2" : "objectif " + fmtVal(g, g.t)}</div><div class="tb"><i style="width:${Math.max(8, Math.min(100, g.dir === "high" ? g.v / g.t * 100 : g.t / Math.max(g.v, .01) * 100))}%;background:${gapCol(g.g)}"></i></div>${fw && st.fwL != null ? `<div class="lr"><span class="lt">Ratés</span><span>← ${pct(st.fwL)}</span><span>${pct(st.fwR)} →</span></div>` : ""}</a>`; }).join("")}
-    ${(() => { const n30 = completions().filter(c => c.date >= since && c.date <= iso()).reduce((a, c) => a + credit(c), 0);
-      return `<a class="tile" href="#/plan"><div class="l">Entraînement 30 j</div><div class="v">${n1(mins / 60)} h</div><div class="s ${paceCls}">${nf1(n30)} séance${n30 >= 2 ? "s" : ""} · ${paceLab.toLowerCase()}</div><div class="tb"><i style="width:${pPlan * 100}%;background:#0f2340"></i></div></a>`; })()}</div>
-  ${!st ? emptyBox("Pas encore de carte saisie", "Saisis ta prochaine partie trou par trou : les tuiles ci-dessus se rempliront avec tes écarts au niveau +2.", canEdit() ? `<a class="btn sm" href="#/partie/new">Saisir une carte</a>` : "") : ""}
   ${pend ? `<p class="note"><a href="#/videos">${pend} vidéo${pend > 1 ? "s" : ""} en attente d'analyse</a></p>` : ""}
-  <div class="card"><h2>Le parcours jusqu'au Mid-Am</h2><div class="path">${(plan.phases || []).map(x => { const c = x.to < iso() ? "past" : (x.from <= iso() && iso() <= x.to ? "now" : "");
-    return `<div class="ms ${c}"><b>${esc(x.name)}</b>${x.indexTarget != null ? ` · index ${n1(x.indexTarget)}` : ""}${x === plan.phases[plan.phases.length - 2] ? '<span class="flag"></span>' : ""}<div class="s">${c === "now" ? "maintenant · " : ""}${fmtD(x.from)} → ${fmtD(x.to)}</div></div>`; }).join("")}</div></div>
-  ${sessionsChart()}
-  ${golfPeriodBlock()}
-  <div class="card"><h2>Trajectoire d'index</h2><div class="chart">${indexChart(target, plan.targetDate)}</div></div>
+  ${homeGolf(perRange(golfPer()), today)}
   </section>`;
   return { kicker: fmtDl(iso()), title: "Bonjour Alexandre", body };
 }
 
+function pathCard(plan) { return `<div class="card"><h2>Le parcours jusqu'au Mid-Am</h2><div class="path">${(plan.phases || []).map(x => { const c = x.to < iso() ? "past" : (x.from <= iso() && iso() <= x.to ? "now" : "");
+    return `<div class="ms ${c}"><b>${esc(x.name)}</b>${x.indexTarget != null ? ` · index ${n1(x.indexTarget)}` : ""}${x === plan.phases[plan.phases.length - 2] ? '<span class="flag"></span>' : ""}<div class="s">${c === "now" ? "maintenant · " : ""}${fmtD(x.from)} → ${fmtD(x.to)}</div></div>`; }).join("")}</div></div>`; }
+/* ---------- Accueil golf (v2.1) : forme, secteurs de jeu, activité, rythme — tout sur la période choisie ---------- */
+const SECT = [   // [groupe, [clé, libellé, unité, sens, cible par défaut]]
+  ["Jeu long", [["fw", "Fairways touchés", "%", "high", 60], ["gir", "Greens en régulation /18", "", "high", 12]]],
+  ["Putting", [["putts", "Putts /18", "", "low", 29.5], ["short", "Putts < 2 m ratés /18", "", "low", 0.5]]],
+  ["Autour du green", [["scr", "Scrambling", "%", "high", 60], ["scrChip", "Scrambling chipping", "%", "high", 65], ["scrWedge", "Scrambling wedging", "%", "high", 55], ["scrBunker", "Scrambling bunker", "%", "high", 50]]],
+  ["Discipline", [["pen", "Pénalités /18", "", "low", 0.3]]]
+];
+function homeStats(R) {
+  const rs = S.data.rounds.filter(r => r.date && r.date >= R.from && r.date <= R.to), st = aggStats(rs); if (!st) return null;
+  const by = k => st.scrBy[k].o ? st.scrBy[k].n / st.scrBy[k].o * 100 : null;
+  return { ...st, scrChip: by("chip"), scrWedge: by("wedge"), scrBunker: by("bunker") };
+}
+function sectRow(st, [k, lab, unit, dir, t0]) {
+  const t = ((S.plan && S.plan.targets) || {})[k] ?? t0, v = st ? st[k] : null, isP = unit === "%";
+  const fmt = x => isP ? pct(x) : n1(x);
+  let sub = "";
+  if (st && k === "fw" && st.fwO) sub = `${st.fwH} / ${st.fwO}${st.fwL != null ? ` · ratés ← ${pct(st.fwL)} · ${pct(st.fwR)} →` : ""}`;
+  else if (st && k === "gir" && v != null) sub = `${pct(v / 18 * 100)} des trous`;
+  else if (st && k === "putts" && st.three != null) sub = `dont 3-putts ${n1(st.three)}`;
+  else if (st && k === "scr" && st.scrO) sub = `${st.scrN} / ${st.scrO}`;
+  else if (st && k.startsWith("scr") && k !== "scr") { const b = st.scrBy[{ scrChip: "chip", scrWedge: "wedge", scrBunker: "bunker" }[k]]; sub = b.o ? `${b.n} / ${b.o}` : "aucun coup renseigné"; }
+  let gp = "";
+  if (v != null) { const d = v - t, ok = dir === "high" ? d >= -0.001 : d <= 0.001, ad = Math.abs(d);
+    const txt = (d > 0.04 ? "+" : d < -0.04 ? "−" : "") + (isP ? Math.round(ad) + " pts" : n1(ad));
+    gp = `<span class="hgap ${ok ? "ok" : "ko"}">${ok ? "✓ " : ""}${txt}</span>`; }
+  return `<a class="hrow" href="#/parties/perf"><span class="hrl"><span>${lab}</span><span class="xs muted">${sub || "&nbsp;"}</span></span>
+    <span class="hrv"><span><b>${fmt(v)}</b> <span class="xs muted">/ ${fmt(t)}</span></span>${gp}</span></a>`;
+}
+function homeActivity(R) {
+  const cs = cardsIn(R.from, R.to), hist = playHistory().filter(x => x.date >= R.from && x.date <= R.to);
+  const items = [...cs.map(c => ({ date: c.date, holes: c.n })), ...hist.map(x => ({ date: x.date, holes: Number(x.holes) || 0 }))];
+  const holes = items.reduce((a, x) => a + x.holes, 0), n18 = items.filter(x => x.holes === 18).length;
+  const key = d => R.unit === "week" ? mondayOf(d) : d.slice(0, 7), buckets = [];
+  for (let d = R.unit === "week" ? mondayOf(R.from) : R.from.slice(0, 7) + "-01"; d <= R.to; ) { buckets.push(key(d)); const x = D(d); if (R.unit === "week") x.setDate(x.getDate() + 7); else x.setMonth(x.getMonth() + 1); d = iso(x); }
+  const shown = buckets.slice(-12), val = Object.fromEntries(shown.map(b => [b, { h: 0, f: 0 }]));
+  items.forEach(x => { const o = val[key(x.date)]; if (o) { o.h += x.holes; if (x.holes === 18) o.f++; } });
+  const W = 340, H = 92, L = 4, cw = (W - 2 * L) / Math.max(1, shown.length), bw = Math.min(28, cw * .6), mx = Math.max(18, ...shown.map(b => val[b].h));
+  const lab = b => R.unit === "week" ? D(b).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "") : D(b + "-15").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4);
+  const every = shown.length > 8 ? 2 : 1;
+  const g = shown.map((b, i) => { const o = val[b], x = L + i * cw + (cw - bw) / 2, h = o.h / mx * 54;
+    return `${o.h ? `<rect x="${x}" y="${70 - h}" width="${bw}" height="${h}" rx="3" fill="${o.f ? "#0f2340" : "#c5c8cf"}"/><text x="${x + bw / 2}" y="${66 - h}" text-anchor="middle" font-size="9.5" fill="#0f2340">${o.h}</text>` : ""}${(shown.length - 1 - i) % every ? "" : `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="#7d7462">${lab(b)}</text>`}`; }).join("");
+  return `<div class="card hcard"><div class="row between"><div><span class="hnum">${holes}</span> <span class="small muted">trou${holes > 1 ? "s" : ""}</span></div><div style="text-align:right"><span class="hnum">${n18}</span> <span class="small muted">× 18 t.</span>${holes - n18 * 18 > 0 ? `<div class="xs muted">+ ${holes - n18 * 18} trous</div>` : ""}</div></div>
+    ${holes ? `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Trous joués par ${R.unit === "week" ? "semaine" : "mois"}">${g}</svg>` : `<p class="xs muted" style="margin:4px 0 0">Aucun trou joué sur cette période.</p>`}</div>`;
+}
+function homeRhythm(R, today) {
+  const g = goal(), [cls, lab] = paceOf(g), cs = completions().filter(c => c.date >= R.from && c.date <= R.to), n = cs.reduce((a, c) => a + credit(c), 0);
+  const min = practiceLog().filter(p => p.date >= R.from && p.date <= R.to).reduce((a, p) => a + (p.min || 0), 0);
+  const weeks = (daysBetween(R.from, R.to) + 1) / 7, exp = Math.round(g.perWeek * weeks);
+  const mons = []; for (let w = mondayOf(R.from); w <= R.to; w = iso(new Date(D(w).getTime() + 7 * 864e5))) mons.push(w);
+  const shown = mons.slice(-12), val = shown.map(w => cs.filter(c => mondayOf(c.date) === w).reduce((a, c) => a + credit(c), 0));
+  const W = 340, H = 92, L = 4, cw = (W - 2 * L) / Math.max(1, shown.length), bw = Math.min(28, cw * .6), mx = Math.max(Math.ceil(g.perWeek) + 1, ...val), Y = v => 70 - v / mx * 56, every = shown.length > 8 ? 2 : 1;
+  let o = `<line x1="0" x2="${W}" y1="${Y(g.perWeek)}" y2="${Y(g.perWeek)}" stroke="#2f6b45" stroke-dasharray="4 3"/><text x="${W}" y="${Y(g.perWeek) - 4}" text-anchor="end" font-size="9" fill="#2f6b45">${nf1(g.perWeek)} / sem.</text>`;
+  shown.forEach((w, i) => { const x = L + i * cw + (cw - bw) / 2; if (val[i]) o += `<rect x="${x}" y="${Y(val[i])}" width="${bw}" height="${70 - Y(val[i])}" rx="3" fill="#0f2340"/>`;
+    if (!((shown.length - 1 - i) % every)) o += `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="${w === mondayOf(iso()) ? "#0f2340" : "#7d7462"}">${D(w).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "")}</text>`; });
+  return `<div class="card hcard"><div class="row between" style="align-items:flex-start"><div><span class="hnum">${nf1(n)}</span> <span class="small muted">séance${n >= 2 ? "s" : ""} · ${n1(min / 60)} h</span><div class="xs muted">objectif ${exp} sur la période</div></div><span class="hgap ${cls === "ok" ? "ok" : "ko"}">${esc(lab)}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Séances par semaine et rythme visé">${o}</svg>
+    ${today ? `<div class="row between hnext"><a class="xs muted" href="#/seance/${today.id}">${doneToday(today.id) ? "Faite aujourd'hui" : "Prochaine"} : ${esc(today.title)} · ${n0(today.duration)} min</a><a class="btn sm" href="#/seance/${today.id}">${icon("play", "width:13px;height:13px")} ${doneToday(today.id) ? "Voir" : "Démarrer"}</a></div>` : ""}</div>`;
+}
+function homeGolf(R, today) {
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const cs = cardsIn(R.from, R.to), prev = R.per === "all" ? [] : cardsIn(R.prevFrom, R.prevTo), f18 = cs.filter(c => c.full);
+  const av = avg(cs.map(c => c.tp)), pav = prev.length ? avg(prev.map(c => c.tp)) : null, d = av != null && pav != null ? av - pav : null;
+  const form = av == null ? `<div class="hform"><div class="lbl2">Forme du moment</div><p class="small muted" style="margin:8px 0 0">Aucune carte sur ${esc(R.label)}.${S.data.rounds.length ? " Choisis une période plus longue." : ""}</p>${canEdit() ? `<a class="btn sm" style="margin-top:10px" href="#/partie/new">Saisir une carte</a>` : ""}</div>`
+    : `<div class="hform"><div class="lbl2">Forme du moment</div><div class="hbig">${sg1(av)}</div><div class="small muted">score moyen ${av > 0.04 ? "au-dessus du" : av < -0.04 ? "sous le" : "au"} par · ramené à 18 trous</div>
+      <div class="xs muted">${cs.length} carte${cs.length > 1 ? "s" : ""}${f18.length ? ` · brut moyen ${n1(avg(f18.map(c => c.score)))}` : ""}</div>
+      ${d != null && Math.abs(d) >= 0.05 ? `<span class="hgap ${d < 0 ? "ok" : "ko"}" style="margin-top:8px">${d < 0 ? "↓" : "↑"} ${n1(Math.abs(d))} ${d < 0 ? "de mieux" : "de plus"} que ${esc(R.prevLabel)}</span>` : d != null ? `<span class="xs muted">comme ${esc(R.prevLabel)}</span>` : ""}</div>`;
+  const st = homeStats(R);
+  const sect = SECT.map(([gname, rows]) => `<div class="hgrp">${gname}</div><div class="card hlist">${rows.map(r => sectRow(st, r)).join("")}</div>`).join("");
+  return `${perSeg(R.per)}<div class="hgrid"><div class="ha-f">${form}</div>
+  <div class="ha-s"><div class="hsec"><span>Secteurs de jeu · écart à la cible</span><a href="#/parties/perf">Détail</a></div>${st ? "" : `<p class="xs muted" style="margin:0 2px 6px">Pas de carte sur la période : les valeurs apparaîtront avec ta prochaine partie.</p>`}${sect}</div>
+  <div class="ha-a"><div class="hsec"><span>Activité</span><a href="#/parties/stats">Stats</a></div>${homeActivity(R)}</div>
+  <div class="ha-r"><div class="hsec"><span>Rythme d'entraînement</span><a href="#/plan">Séances</a></div>${homeRhythm(R, today)}</div></div>`;
+}
+/* Parties › Stats : ce qui a quitté l'accueil (scores, activité détaillée, trajectoire, parcours, rythme) */
+function vStats() {
+  const R = perRange(golfPer()), plan = S.plan;
+  const body = `<section class="view">${partiesNav("stats")}<div class="gper-w">${perSeg(R.per)}</div>${scoresCard(R)}${activityChart(R)}
+  <div class="card"><h2>Trajectoire d'index</h2><div class="chart">${indexChart(plan.targetIndex ?? -2, plan.targetDate)}</div></div>
+  ${pathCard(plan)}${sessionsChart()}</section>`;
+  return { kicker: "Parties", title: "Stats", body };
+}
 /* Historique de jeu sans carte (profile/main.playHistory : [{date, holes, course, notes}]) — alimente les trous joués.
    Une entrée est ignorée si une carte existe le même jour avec le même nombre de trous (pas de double comptage). */
 function playHistory() {
@@ -464,7 +531,7 @@ function sessionsChart() {
 const GPER = [["4w", "4 sem."], ["3", "3 mois"], ["6", "6 mois"], ["12", "1 an"], ["24", "2 ans"], ["all", "Tout"]];
 const GPER_LAB = { "4w": "4 dernières semaines", "3": "3 derniers mois", "6": "6 derniers mois", "12": "12 derniers mois", "24": "2 dernières années", "all": "depuis le début" };
 const GPER_PREV = { "4w": "les 4 sem. d'avant", "3": "les 3 mois d'avant", "6": "les 6 mois d'avant", "12": "l'année d'avant", "24": "les 2 ans d'avant" };
-function golfPer() { const p = lsGet("golf-act-per", lsGet("golf-act-all", false) ? "all" : "12"); return GPER.some(x => x[0] === p) ? p : "12"; }
+function golfPer() { const p = lsGet("golf-per", "4w"); return GPER.some(x => x[0] === p) ? p : "4w"; }
 function perRange(per) {
   const t = iso(), hist = playHistory();
   const first = [...S.data.rounds.map(r => r.date), ...hist.map(x => x.date)].filter(Boolean).sort()[0] || t;
@@ -1120,9 +1187,10 @@ function vCours(p) {
 }
 
 /* ---------- Parties (UX Club-house) ---------- */
-function partiesNav(sub) { return `<div class="chips"><a href="#/parties" ${sub !== "perf" ? 'aria-current="page"' : ""}>Cartes</a><a href="#/parties/perf" ${sub === "perf" ? 'aria-current="page"' : ""}>Performance détaillée</a></div>`; }
+function partiesNav(sub) { return `<div class="chips"><a href="#/parties" ${!sub ? 'aria-current="page"' : ""}>Cartes</a><a href="#/parties/stats" ${sub === "stats" ? 'aria-current="page"' : ""}>Stats</a><a href="#/parties/perf" ${sub === "perf" ? 'aria-current="page"' : ""}>Détail par trou</a></div>`; }
 function vParties(p) {
   if (p[1] === "perf") return vPerf();
+  if (p[1] === "stats") return vStats();
   const l = [...S.data.rounds].sort(byDateDesc);
   const body = `<section class="view">${partiesNav()}
   ${canEdit() ? draftCard() : ""}
@@ -1728,7 +1796,7 @@ document.addEventListener("click", async e => {
     case "memo-reset": if (!confirm("Effacer tes modifications et revenir à la version du coach ?")) break;
       try { await Store.set("profile", "main", { memo: null }, true); S.memoDraft = null; toast("Version du coach rétablie"); $("#sheet-body").innerHTML = memoHtml(S.memoTab); } catch (x) { console.error(x); toast("Impossible"); } break;
     case "imp-reset": S.imp = null; render(); break;
-    case "act-per": lsSet("golf-act-per", b.dataset.v); render(); break;
+    case "act-per": lsSet("golf-per", b.dataset.v); render(); break;
     case "imp-hist-clear": if (!confirm("Effacer tout l'historique de jeu sans carte ? Les cartes ne sont pas touchées.")) break; await Store.set("profile", "main", { playHistory: [] }, true); toast("Historique effacé"); break;
     case "imp-go": { const I = S.imp; if (!I || I.saving) break; I.saving = true; b.disabled = true; b.textContent = "Import en cours…"; let r = 0, s2 = 0;
       try { for (const g of I.rounds.filter(g => !g.errs.length && !g.dup)) { await saveImportedRound(g); r++; }
