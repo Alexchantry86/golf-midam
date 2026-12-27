@@ -184,7 +184,7 @@ async function boot() {
   Store = firebaseStore();
   firebase.auth().onAuthStateChanged(async u => {
     if (!u) { S.user = null; renderLogin(); return; }
-    let ud = null; try { ud = await Store.userDoc(u.uid); } catch (e) { console.error(e); }
+    let ud = null; try { ud = await Store.userDoc(u.uid); } catch (e) { console.error(e); renderOffline(u); return; }   // coupure réseau ≠ compte non autorisé
     if (!ud || ud.active !== true) { renderDenied(u); return; }
     S.user = u; S.role = ud.role || "lecture"; startData(); render();
   });
@@ -208,6 +208,10 @@ function renderLogin() {
     try { await firebase.auth().sendPasswordResetEmail(em); err.textContent = "E-mail de réinitialisation envoyé."; } catch (x) { err.textContent = "Envoi impossible pour cette adresse."; }
     err.hidden = false;
   });
+}
+function renderOffline(u) {
+  $("#app").innerHTML = `<div class="login">${loginHead()}<div class="empty"><b>Connexion impossible</b>Ton compte (${esc(u.email)}) n'a pas pu être vérifié : le réseau ne répond pas. Vérifie ta connexion puis réessaie.</div><button class="btn" type="button" onclick="location.reload()">Réessayer</button></div>`;
+  window.addEventListener("online", () => location.reload(), { once: true });
 }
 function renderDenied(u) {
   $("#app").innerHTML = `<div class="login">${loginHead()}<div class="empty"><b>Compte non autorisé</b>Le compte ${esc(u.email)} n'est pas activé. Crée dans Firestore le document users/${esc(u.uid)} avec role = "admin" et active = true.</div><button class="btn ghost sm" data-act="logout">Se déconnecter</button></div>`;
