@@ -570,7 +570,7 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .sports{min-height:calc(100vh - 120px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px;padding:24px 0}
 .sport{width:min(300px,100%);aspect-ratio:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:28px;text-decoration:none;color:var(--ink);box-shadow:0 6px 18px rgba(15,35,64,.06);transition:transform .15s,box-shadow .15s}
 .sport:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,35,64,.10)}
-.sport svg{width:58%;height:auto}
+.sport svg{width:52%;height:auto}
 .sport span{font-family:var(--f-serif);font-size:26px;font-weight:500}
 @media (max-width:700px){.sports{flex-direction:column;gap:18px}.sport{width:min(300px,86vw);aspect-ratio:auto;height:min(250px,36vh)}.sport svg{width:auto;height:62%}}
 .sports-v{text-align:center}
