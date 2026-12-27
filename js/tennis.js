@@ -401,6 +401,7 @@ window.TennisModule = function (A) {
       M("tm8", "2025-10-12", "Julien Martin", "TC Lambersart", "Indoor", "Interclubs", "3s", [{ me: 6, opp: 3 }, { me: 6, opp: 4 }])
     ];
     if (Array.isArray(injN)) mem.tennisNotes = injN;
+    const injM = lsGet("tennis-demo-matches", null); if (Array.isArray(injM)) mem.tennisMatches = injM;
   }
 
   return { view, act, tabbar, sportBtn, fab, demo, judge, scoreTxt, stats, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };
