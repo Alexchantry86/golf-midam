@@ -1,7 +1,7 @@
 /* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
 (function () {
 "use strict";
-const APP_VERSION = "1.36.1";
+const APP_VERSION = "1.37.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -443,48 +443,65 @@ function sessionsChart() {
 function activityChart() {
   const per = lsGet("golf-act-per", lsGet("golf-act-all", false) ? "all" : "12"), all = per === "all", hist = playHistory(), now = new Date();
   const first = [...S.data.rounds.map(r => r.date), ...hist.map(x => x.date)].filter(Boolean).sort()[0];
-  let n = { "6": 6, "24": 24 }[per] || 12; if (all && first) { const f = D(first); n = Math.max(12, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1); }
-  const months = []; for (let k = n - 1; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push(iso(d).slice(0, 7)); }
-  const by = Object.fromEntries(months.map(m => [m, { holes: 0, r18: 0, sc: [], tp: [] }]));
-  for (const r of S.data.rounds) { const m = (r.date || "").slice(0, 7); if (!by[m]) continue; const c = roundCalc(r); if (!c.n) continue;
-    const o = by[m]; o.holes += c.n; if (c.n === 18) { o.r18++; o.sc.push(c.score); } o.tp.push((c.score - c.par) * 18 / c.n); }
-  for (const x of hist) { const o = by[(x.date || "").slice(0, 7)], h = Number(x.holes) || 0; if (!o || !h) continue; o.holes += h; if (h === 18) o.r18++; }
-  const tot = months.reduce((a, m) => ({ holes: a.holes + by[m].holes, r18: a.r18 + by[m].r18, sc: a.sc.concat(by[m].sc), tp: a.tp.concat(by[m].tp) }), { holes: 0, r18: 0, sc: [], tp: [] });
-  const PER = [["6", "6 mois"], ["12", "12 mois"], ["24", "2 ans"], ["all", "Tout"]];
-  const seg = `<div class="seg" style="gap:4px;margin-bottom:10px">${PER.map(([v, l]) => `<button type="button" data-act="act-per" data-v="${v}" aria-pressed="${(all ? "all" : String(n === 6 || n === 24 ? n : 12)) === v}" style="padding:5px 2px;font-size:12px">${l}</button>`).join("")}</div>`;
-  const head = `<h2>Activité · ${all && first ? "depuis " + D(months[0] + "-15").toLocaleDateString("fr-FR", { month: "short", year: "numeric" }).replace(".", "") : n === 24 ? "2 ans" : n + " mois"}</h2>${first ? seg : ""}`;
-  if (!tot.holes) return `<div class="card">${head}<p class="small muted">Les trous joués, les parties de 18 trous et le score moyen apparaîtront ici dès ta première carte.</p></div>`;
+  const weekly = per === "4w" || per === "3";   // fenêtres courtes : une barre par semaine
+  const mon = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+  let B = [], keyOf;
+  if (weekly) { const nW = per === "4w" ? 4 : 13, m0 = mon(now);
+    for (let k = nW - 1; k >= 0; k--) { const d = new Date(m0); d.setDate(d.getDate() - 7 * k); B.push(iso(d)); }
+    keyOf = s => s ? iso(mon(D(s))) : ""; }
+  else { let n = { "6": 6, "24": 24 }[per] || 12; if (all && first) { const f = D(first); n = Math.max(12, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1); }
+    for (let k = n - 1; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); B.push(iso(d).slice(0, 7)); }
+    keyOf = s => (s || "").slice(0, 7); }
+  const by = Object.fromEntries(B.map(m => [m, { holes: 0, r18: 0, sc: [], tp: [] }]));
+  for (const r of S.data.rounds) { const o = by[keyOf(r.date)]; if (!o) continue; const c = roundCalc(r); if (!c.n) continue;
+    o.holes += c.n; if (c.n === 18) { o.r18++; o.sc.push(c.score); } o.tp.push((c.score - c.par) * 18 / c.n); }
+  for (const x of hist) { const o = by[keyOf(x.date)], h = Number(x.holes) || 0; if (!o || !h) continue; o.holes += h; if (h === 18) o.r18++; }
+  const tot = B.reduce((a, m) => ({ holes: a.holes + by[m].holes, r18: a.r18 + by[m].r18, sc: a.sc.concat(by[m].sc), tp: a.tp.concat(by[m].tp) }), { holes: 0, r18: 0, sc: [], tp: [] });
+  const PER = [["4w", "4 sem."], ["3", "3 mois"], ["6", "6 mois"], ["12", "12 mois"], ["24", "2 ans"], ["all", "Tout"]], cur = PER.some(x => x[0] === per) ? per : "12";
+  const seg = `<div class="seg act-seg" style="gap:4px;margin-bottom:10px">${PER.map(([v, l]) => `<button type="button" data-act="act-per" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join("")}</div>`;
+  const ttl = all && first ? "depuis " + D(B[0] + "-15").toLocaleDateString("fr-FR", { month: "short", year: "numeric" }).replace(".", "") : { "4w": "4 dernières semaines", "3": "3 mois", "6": "6 mois", "24": "2 ans" }[per] || "12 mois";
+  const head = `<h2>Activité · ${ttl}</h2>${first ? seg : ""}`;
+  if (!tot.holes) return `<div class="card">${head}<p class="small muted">${first ? "Aucun trou joué sur cette période." : "Les trous joués, les parties de 18 trous et le score moyen apparaîtront ici dès ta première carte."}</p></div>`;
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-  const W = 360, L = 28, R = 6, cw = (W - L - R) / months.length, bw = Math.min(cw * 0.62, 24), dense = months.length > 12;
-  const sT = 24, sB = 128, bT = 158, bB = 262, H = 280;   // bande score (écart au par / 18 trous) en haut, trous joués en bas
-  const maxH = Math.max(18, ...months.map(m => by[m].holes)); const top = Math.ceil(maxH / 18) * 18;
+  const W = 360, L = 28, R = 6, cw = (W - L - R) / B.length, bw = Math.min(cw * 0.62, 24), dense = !weekly && B.length > 12;
+  const sT = 30, sB = 132, bT = 162, bB = 266, H = 284;   // bande score (écart au par / 18 trous) en haut, trous joués en bas
+  const maxH = Math.max(18, ...B.map(m => by[m].holes)); const top = Math.ceil((maxH + 5) / 18) * 18;   // marge pour l'étiquette au-dessus de la plus haute barre
   const Y = v => bB - v / top * (bB - bT);
-  const allTp = months.flatMap(m => by[m].tp); if (!allTp.length) allTp.push(0);
+  const allTp = B.flatMap(m => by[m].tp); if (!allTp.length) allTp.push(0);
   const lo = Math.min(-1, Math.floor(Math.min(...allTp))) - 0.5, hi = Math.max(2, Math.ceil(Math.max(...allTp))) + 0.5;
   const YS = v => sT + (v - lo) / (hi - lo) * (sB - sT);   // sous le par en haut
   const cx = i => L + i * cw + cw / 2;
   const sgnS = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const colOf = v => v <= 0 ? "#2f6b45" : v < 3 ? "#a8861c" : "#c8372d";
   let g = `<text x="0" y="10" font-size="9.5" fill="#0f2340" font-weight="700">SCORE PAR RAPPORT AU PAR · RAMENÉ À 18 TROUS</text><text x="0" y="${bT - 10}" font-size="9.5" fill="#0f2340" font-weight="700">TROUS JOUÉS</text>`;
-  // zones : sous le par (vert pâle) / au-dessus (rouge pâle)
   g += `<rect x="${L}" y="${sT}" width="${W - L - R}" height="${YS(0) - sT}" fill="#e4efe6" opacity=".6"/><rect x="${L}" y="${YS(0)}" width="${W - L - R}" height="${sB - YS(0)}" fill="#fbe4e1" opacity=".55"/>`;
   const step = hi - lo > 6 ? 2 : 1;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${YS(v)}" y2="${YS(v)}" stroke="${v === 0 ? "#0f2340" : "#eadfc8"}" stroke-width="${v === 0 ? 1.2 : 1}"/><text x="${L - 4}" y="${YS(v) + 3}" text-anchor="end" font-size="9" fill="${v === 0 ? "#0f2340" : "#7d7462"}" font-weight="${v === 0 ? 700 : 400}">${v === 0 ? "par" : sgnS(v)}</text>`;
-  months.forEach((m, i) => { const t = by[m].tp; if (!t.length) return; const mn = Math.min(...t), mx = Math.max(...t), av = avg(t), x = cx(i);
-    if (t.length > 1) g += `<line x1="${x}" x2="${x}" y1="${YS(mn)}" y2="${YS(mx)}" stroke="#0f2340" stroke-opacity=".35" stroke-width="${dense ? Math.max(2, Math.min(5, cw * 0.35)) : 5}" stroke-linecap="round"/>`;
-    const col = av <= 0 ? "#2f6b45" : av < 3 ? "#c9a227" : "#c8372d";
-    g += `<circle cx="${x}" cy="${YS(av)}" r="${dense ? Math.max(2.5, Math.min(5.5, cw * 0.4)) : 5.5}" fill="${col}" stroke="#fff" stroke-width="${dense ? 1 : 1.5}"/>`; if (dense) return;
-    const below = YS(av) < sT + 14; g += `<text x="${x}" y="${below ? YS(Math.max(av, mx)) + 15 : YS(Math.min(av, mn)) - 7}" text-anchor="middle" font-size="8.5" fill="${col}" font-weight="700">${sgnS(Math.round(av * 10) / 10)}</text>`; });
+  // moyenne de la période : ligne pointillée sur toute la largeur, étiquette en haut à droite
+  const pAvg = avg(tot.tp);
+  if (tot.tp.length) { const yA = YS(pAvg), lab = `moy. ${sgnS(Math.round(pAvg * 10) / 10)}`, lw = lab.length * 5.2 + 10;
+    g += `<line x1="${L}" x2="${W - R}" y1="${yA}" y2="${yA}" stroke="${colOf(pAvg)}" stroke-width="1.2" stroke-dasharray="4 3" opacity=".8"/>`;
+    g += `<rect x="${W - R - lw}" y="${sT - 15}" width="${lw}" height="13" rx="6.5" fill="${colOf(pAvg)}"/><text x="${W - R - lw / 2}" y="${sT - 5.5}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">${lab}</text>`; }
+  // par tranche : chaque carte en petit point, la moyenne en trait épais + étiquette
+  B.forEach((m, i) => { const t = by[m].tp; if (!t.length) return; const av = avg(t), x = cx(i), col = colOf(av), hw = Math.max(4, Math.min(bw / 2 + 2, 11));
+    t.forEach(v => g += `<circle cx="${x}" cy="${YS(v)}" r="${dense ? 1.6 : 2.3}" fill="#0f2340" fill-opacity=".38"/>`);
+    g += `<line x1="${x - hw}" x2="${x + hw}" y1="${YS(av)}" y2="${YS(av)}" stroke="${col}" stroke-width="${dense ? 2.5 : 3.5}" stroke-linecap="round"/>`;
+    if (dense) return;
+    const ty = YS(av) - 6 > sT + 6 ? YS(av) - 6 : YS(av) + 13;
+    g += `<text x="${x}" y="${ty}" text-anchor="middle" font-size="9" font-weight="700" fill="${col}" stroke="#fffdf8" stroke-width="3" paint-order="stroke">${sgnS(Math.round(av * 10) / 10)}</text>`; });
   for (let v = 0; v <= top; v += top > 72 ? 36 : 18) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadfc8"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#7d7462">${v}</text>`;
-  months.forEach((m, i) => { const o = by[m], x = cx(i) - bw / 2;
+  const lblOf = (m, i) => { if (!weekly) return D(m + "-15").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4);
+    const d = D(m); if (B.length > 6 && (B.length - 1 - i) % 2) return ""; return d.getDate() + (B.length > 6 && !(i === 0 || D(B[i - 2] || m).getMonth() !== d.getMonth()) ? "" : " " + d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")); };
+  B.forEach((m, i) => { const o = by[m], x = cx(i) - bw / 2;
     if (o.holes) { g += `<rect x="${x}" y="${Y(o.holes)}" width="${bw}" height="${bB - Y(o.holes)}" rx="2.5" fill="#c9b48c"/>`;
       if (o.r18) g += `<rect x="${x}" y="${Y(o.r18 * 18)}" width="${bw}" height="${bB - Y(o.r18 * 18)}" rx="2.5" fill="#0f2340"/>`;
       if (!dense) g += `<text x="${cx(i)}" y="${Y(o.holes) - 4}" text-anchor="middle" font-size="9" fill="#0f2340" font-weight="700">${o.holes}</text>`;
-      if (!dense && o.r18 && bB - Y(o.r18 * 18) > 13) g += `<text x="${cx(i)}" y="${bB - 4}" text-anchor="middle" font-size="8.5" fill="#f3ead8" font-weight="700">${o.r18}×</text>`; }
-    if (!dense) g += `<text x="${cx(i)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#7d7462">${D(m + "-15").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "").slice(0, 4)}</text>`;
+      if (!dense && o.r18 && bB - Y(o.r18 * 18) > 13 && bw >= 13) g += `<text x="${cx(i)}" y="${bB - 4}" text-anchor="middle" font-size="8.5" fill="#f3ead8" font-weight="700">${o.r18}×</text>`; }
+    if (!dense) g += `<text x="${cx(i)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#7d7462"${weekly && i === B.length - 1 ? ' font-weight="700"' : ""}>${lblOf(m, i)}</text>`;
     else if (m.endsWith("-01") || i === 0) g += `<line x1="${L + i * cw}" x2="${L + i * cw}" y1="${bT}" y2="${bB + 4}" stroke="#d8cbb0"/><text x="${L + i * cw + 2}" y="${H - 4}" font-size="9" fill="#7d7462">${m.endsWith("-01") ? m.slice(0, 4) : ""}</text>`; });
-  // survol : une zone par mois (score + trous) avec le détail chiffré
-  months.forEach((m, i) => { const o = by[m], t = o.tp, r1 = v => sgnS(Math.round(v * 10) / 10), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
-    const l = [D(m + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase()), o.holes ? pl(o.holes, "trou") + " joué" + (o.holes > 1 ? "s" : "") : "Aucun trou joué"];
+  B.forEach((m, i) => { const o = by[m], t = o.tp, r1 = v => sgnS(Math.round(v * 10) / 10), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+    const tl = weekly ? "Semaine du " + D(m).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : D(m + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase());
+    const l = [tl, o.holes ? pl(o.holes, "trou") + " joué" + (o.holes > 1 ? "s" : "") : "Aucun trou joué"];
     if (o.r18) l.push(`dont ${pl(o.r18, "partie")} de 18 trous${o.holes > o.r18 * 18 ? ` + ${pl(o.holes - o.r18 * 18, "trou")}` : ""}`);
     if (t.length) l.push(`Score moyen ${r1(avg(t))} (ramené à 18 t.) · ${pl(t.length, "carte")}` + (t.length > 1 ? ` · meilleure ${r1(Math.min(...t))} · moins bonne ${r1(Math.max(...t))}` : ""));
     if (o.sc.length) l.push(`Score brut moyen sur 18 trous : ${n1(avg(o.sc))}`);
@@ -493,10 +510,10 @@ function activityChart() {
   <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">
     <div class="kpi"><div class="l">Trous</div><div class="v">${n0(tot.holes)}</div><div class="s">joués</div></div>
     <div class="kpi"><div class="l">Parties 18 t.</div><div class="v">${tot.r18}</div><div class="s">+ ${n0(tot.holes - tot.r18 * 18)} trous</div></div>
-    <div class="kpi"><div class="l">Score / par</div><div class="v">${tot.tp.length ? sgn(avg(tot.tp)) : "—"}</div><div class="s">${tot.sc.length ? "moy. 18 t. : " + n1(avg(tot.sc)) : "ramené à 18 t."}</div></div>
+    <div class="kpi"><div class="l">Score / par</div><div class="v">${tot.tp.length ? sgn(pAvg) : "—"}</div><div class="s">${tot.sc.length ? "moy. 18 t. : " + n1(avg(tot.sc)) : "ramené à 18 t."}</div></div>
   </div>
-  <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Trous joués, parties de 18 trous et score moyen par mois">${g}</svg>
-  <div class="row xs muted" style="gap:14px;margin-top:4px"><span><i style="display:inline-block;width:10px;height:10px;background:#c9b48c;border-radius:2px;vertical-align:-1px"></i> trous joués</span><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> dont parties de 18 trous (n×)</span></div>
+  <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="Trous joués, parties de 18 trous et score moyen par ${weekly ? "semaine" : "mois"}">${g}</svg>
+  <div class="row xs muted act-leg"><span><i style="display:inline-block;width:12px;height:3px;background:#a8861c;border-radius:2px;vertical-align:2px"></i> moyenne ${weekly ? "de la semaine" : "du mois"}</span><span><i style="display:inline-block;width:6px;height:6px;background:#0f2340;opacity:.4;border-radius:50%;vertical-align:0"></i> une carte</span><span><i style="display:inline-block;width:12px;height:0;border-top:1.5px dashed #7d7462;vertical-align:3px"></i> moyenne de la période</span><span><i style="display:inline-block;width:10px;height:10px;background:#c9b48c;border-radius:2px;vertical-align:-1px"></i> trous joués</span><span><i style="display:inline-block;width:10px;height:10px;background:#0f2340;border-radius:2px;vertical-align:-1px"></i> dont parties de 18 trous (n×)</span></div>
   </div>`;
 }
 function indexChart(target, tDate) {
@@ -1726,6 +1743,13 @@ function refreshPicker() { const el = document.getElementById("setup-picker"); i
   if (f && seg && f.course.par.length === 9 && S.setup._nine !== f.course.id) { S.setup._nine = f.course.id; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "9"))); } }
 function defaultTee() { const f = findCourse(S.setup.course); if (!f) return; const saved = lsGet("golf-tee-" + f.course.id, null);
   const t = f.course.tees.find(x => x.name === saved) || f.course.tees.find(x => x.name === "Blanc" && x.gender === "M") || f.course.tees.find(x => x.gender === "M") || f.course.tees[0]; S.setup.tee = t ? t.name : null; }
+// Pense-bête : enregistrer dès l'appui, avant que la fermeture du clavier ne déplace le bouton (sinon il faut toucher deux fois)
+document.addEventListener("pointerdown", async e => {
+  const b = e.target.closest('[data-act="memo-save"]'); if (!b || b.disabled) return; e.preventDefault();
+  b.disabled = true; try { await memoSave(); } catch (x) { b.disabled = false; return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const sb = $("#sheet-body"); if (sb && !$("#sheet").hidden) sb.innerHTML = memoHtml(S.memoTab);
+});
 document.addEventListener("input", e => { if (e.target.id === "ed-search") { S.setup.q = e.target.value; S.setup.newName = null; const el = document.getElementById("course-sugg"); if (el) el.innerHTML = suggList(S.setup.q); } });
 document.addEventListener("change", e => {
   if (e.target.id === "imp-file") { const f = e.target.files && e.target.files[0]; if (f) readImportFile(f); return; }
