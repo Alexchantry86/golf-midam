@@ -1,6 +1,6 @@
 /* Objectif Mid-Am 2028 — thème Club-house : marine, sable, rouge drapeau. Thème unique, assumé. */
 :root{
-  --navy:#0f2340; --navy2:#1b3358; --sand:#f3ead8; --paper:#fbf6ec; --card:#ffffff; --line:#eadfc8; --line2:#f1e8d6;
+  --navy:#0f2340; --navy2:#1b3358; --sand:#f3ead8; --paper:#ffffff; --card:#ffffff; --line:#eadfc8; --line2:#f1e8d6;
   --ink:#0f2340; --muted:#7d7462; --red:#c8372d; --blue:#2c5aa0; --gold:#c9b48c; --label:#a0612f;
   --ok:#2f6b45; --ok-soft:#e4efe6; --warn:#9a6a10; --warn-soft:#fff3c4; --bad:#c8372d; --bad-soft:#fbe4e1;
   --f-serif:Fraunces,Georgia,"Times New Roman",serif;
@@ -71,7 +71,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .q{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;text-decoration:none;color:inherit}
 .q .d{width:10px;height:10px;border-radius:50%}
 .q.now{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
-.q.ok{background:#fdfaf3}
+.q.ok{background:#f7f7f5}
 .q .st{font-size:12px;color:var(--muted);white-space:nowrap}
 .q .st.ok{color:var(--ok);font-weight:700}
 .q>span{min-width:0}
@@ -104,7 +104,7 @@ p{margin:0}
 a.card{display:block;color:inherit;text-decoration:none}
 a.card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;margin-bottom:8px}
 a.card:hover{border-color:var(--gold)}
-.card.done{background:#fdfaf3}
+.card.done{background:#f7f7f5}
 .card.hl{background:var(--warn-soft);border-color:#f0dc8a}
 .card.hl .lbl{color:#7a5a00}
 .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
@@ -549,7 +549,7 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .memo-btns{position:sticky;bottom:-24px;z-index:2;background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin-top:4px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}
 
 /* Accueil golf : périodes et synthèse des scores (v2.0) */
-.gper{gap:3px;background:var(--sand);border-radius:12px;padding:3px}
+.gper{gap:3px;background:#f2f2ef;border-radius:12px;padding:3px}
 .gper button{padding:8px 0;font-size:12.5px;min-height:44px;border-radius:9px;white-space:nowrap}
 .sc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sc-h h2{margin:0}
@@ -583,7 +583,7 @@ ul.mk.bul li::before{content:"•"}ul.mk.yes li::before{content:"✓";color:var(
 .t-list{padding:0}
 .t-row{display:flex;gap:12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line2);color:inherit;text-decoration:none}
 .t-row:last-child{border-bottom:0}
-.t-row.m{background:#fdfaf3}
+.t-row.m{background:#f7f7f5}
 .t-d{width:36px;flex:none;text-align:center;line-height:1.15;color:var(--muted)}
 .t-d small{display:block;font-size:11px}.t-d b{font-size:17px;font-weight:500;color:var(--ink)}
 .t-m{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -682,3 +682,20 @@ section.t-mview{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .hnext .btn{background:var(--navy);border-color:var(--navy);color:#fff}
 @media (min-width:900px){.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"f s" "a s" "r s";column-gap:22px;align-items:start}
 .ha-f{grid-area:f}.ha-s{grid-area:s}.ha-a{grid-area:a}.ha-r{grid-area:r}.ha-s .hsec:first-child{margin-top:12px}}
+
+/* v2.2 : fond blanc, secteurs de jeu condensés, tuiles activité / rythme */
+.hlist .hgrp{margin:10px 0 0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hlist .hgrp:first-child{margin-top:8px}
+.hlist{padding:0 14px 4px}
+.hrow{padding:7px 0;min-height:40px}
+.hlist .hgrp+.hrow{border-top:0}
+.hrl{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrv{flex-direction:row;align-items:center;gap:6px}
+.hrv .hgap{min-width:64px;text-align:center}
+.hgap.nil{background:none;padding:0}
+.hk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hk>div{background:#f6f6f3;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}
+.hk .hnum{font-size:20px;font-weight:600;line-height:1.2}
+.hk .xs{line-height:1.25}
+.chev{color:#b0b3ba;font-size:18px;line-height:1}
+.card{border-color:#e7e5df}

@@ -1,7 +1,7 @@
 /* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.2.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -409,9 +409,9 @@ function pathCard(plan) { return `<div class="card"><h2>Le parcours jusqu'au Mid
     return `<div class="ms ${c}"><b>${esc(x.name)}</b>${x.indexTarget != null ? ` · index ${n1(x.indexTarget)}` : ""}${x === plan.phases[plan.phases.length - 2] ? '<span class="flag"></span>' : ""}<div class="s">${c === "now" ? "maintenant · " : ""}${fmtD(x.from)} → ${fmtD(x.to)}</div></div>`; }).join("")}</div></div>`; }
 /* ---------- Accueil golf (v2.1) : forme, secteurs de jeu, activité, rythme — tout sur la période choisie ---------- */
 const SECT = [   // [groupe, [clé, libellé, unité, sens, cible par défaut]]
-  ["Jeu long", [["fw", "Fairways touchés", "%", "high", 60], ["gir", "Greens en régulation /18", "", "high", 12]]],
-  ["Putting", [["putts", "Putts /18", "", "low", 29.5], ["short", "Putts < 2 m ratés /18", "", "low", 0.5]]],
-  ["Autour du green", [["scr", "Scrambling", "%", "high", 60], ["scrChip", "Scrambling chipping", "%", "high", 65], ["scrWedge", "Scrambling wedging", "%", "high", 55], ["scrBunker", "Scrambling bunker", "%", "high", 50]]],
+  ["Jeu long", [["fw", "Fairways", "%", "high", 60], ["gir", "GIR /18", "", "high", 12]]],
+  ["Putting", [["putts", "Putts /18", "", "low", 29.5], ["short", "Putts < 2 m ratés", "", "low", 0.5]]],
+  ["Autour du green", [["scr", "Scrambling", "%", "high", 60], ["scrChip", "Chipping", "%", "high", 65], ["scrWedge", "Wedging", "%", "high", 55], ["scrBunker", "Bunker", "%", "high", 50]]],
   ["Discipline", [["pen", "Pénalités /18", "", "low", 0.3]]]
 ];
 function homeStats(R) {
@@ -432,8 +432,8 @@ function sectRow(st, [k, lab, unit, dir, t0]) {
   if (v != null) { const d = v - t, ok = dir === "high" ? d >= -0.001 : d <= 0.001, ad = Math.abs(d);
     const txt = (d > 0.04 ? "+" : d < -0.04 ? "−" : "") + (isP ? Math.round(ad) + " pts" : n1(ad));
     gp = `<span class="hgap ${ok ? "ok" : "ko"}">${ok ? "✓ " : ""}${txt}</span>`; }
-  return `<a class="hrow" href="#/parties/perf"><span class="hrl"><span>${lab}</span><span class="xs muted">${sub || "&nbsp;"}</span></span>
-    <span class="hrv"><span><b>${fmt(v)}</b> <span class="xs muted">/ ${fmt(t)}</span></span>${gp}</span></a>`;
+  return `<a class="hrow" href="#/parties/perf"${sub ? ` title="${esc(sub)}"` : ""}><span class="hrl">${lab}${sub && k.startsWith("scr") ? ` <span class="xs muted">${sub.includes("aucun") ? "" : sub}</span>` : ""}</span>
+    <span class="hrv"><b>${fmt(v)}</b><span class="xs muted">/ ${fmt(t)}</span>${gp || '<span class="hgap nil"></span>'}</span></a>`;
 }
 function homeActivity(R) {
   const cs = cardsIn(R.from, R.to), hist = playHistory().filter(x => x.date >= R.from && x.date <= R.to);
@@ -448,7 +448,8 @@ function homeActivity(R) {
   const every = shown.length > 8 ? 2 : 1;
   const g = shown.map((b, i) => { const o = val[b], x = L + i * cw + (cw - bw) / 2, h = o.h / mx * 54;
     return `${o.h ? `<rect x="${x}" y="${70 - h}" width="${bw}" height="${h}" rx="3" fill="${o.f ? "#0f2340" : "#c5c8cf"}"/><text x="${x + bw / 2}" y="${66 - h}" text-anchor="middle" font-size="9.5" fill="#0f2340">${o.h}</text>` : ""}${(shown.length - 1 - i) % every ? "" : `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="#7d7462">${lab(b)}</text>`}`; }).join("");
-  return `<div class="card hcard"><div class="row between"><div><span class="hnum">${holes}</span> <span class="small muted">trou${holes > 1 ? "s" : ""}</span></div><div style="text-align:right"><span class="hnum">${n18}</span> <span class="small muted">× 18 t.</span>${holes - n18 * 18 > 0 ? `<div class="xs muted">+ ${holes - n18 * 18} trous</div>` : ""}</div></div>
+  const n9 = items.filter(x => x.holes === 9).length;
+  return `<div class="card hcard"><div class="hk"><div><span class="hnum">${holes}</span><span class="xs muted">trous joués</span></div><div><span class="hnum">${n18}</span><span class="xs muted">parties de 18 t.</span></div><div><span class="hnum">${n9}</span><span class="xs muted">parties de 9 t.</span></div></div>
     ${holes ? `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Trous joués par ${R.unit === "week" ? "semaine" : "mois"}">${g}</svg>` : `<p class="xs muted" style="margin:4px 0 0">Aucun trou joué sur cette période.</p>`}</div>`;
 }
 function homeRhythm(R, today) {
@@ -461,7 +462,8 @@ function homeRhythm(R, today) {
   let o = `<line x1="0" x2="${W}" y1="${Y(g.perWeek)}" y2="${Y(g.perWeek)}" stroke="#2f6b45" stroke-dasharray="4 3"/><text x="${W}" y="${Y(g.perWeek) - 4}" text-anchor="end" font-size="9" fill="#2f6b45">${nf1(g.perWeek)} / sem.</text>`;
   shown.forEach((w, i) => { const x = L + i * cw + (cw - bw) / 2; if (val[i]) o += `<rect x="${x}" y="${Y(val[i])}" width="${bw}" height="${70 - Y(val[i])}" rx="3" fill="#0f2340"/>`;
     if (!((shown.length - 1 - i) % every)) o += `<text x="${x + bw / 2}" y="86" text-anchor="middle" font-size="9" fill="${w === mondayOf(iso()) ? "#0f2340" : "#7d7462"}">${D(w).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "")}</text>`; });
-  return `<div class="card hcard"><div class="row between" style="align-items:flex-start"><div><span class="hnum">${nf1(n)}</span> <span class="small muted">séance${n >= 2 ? "s" : ""} · ${n1(min / 60)} h</span><div class="xs muted">objectif ${exp} sur la période</div></div><span class="hgap ${cls === "ok" ? "ok" : "ko"}">${esc(lab)}</span></div>
+  return `<div class="card hcard"><div class="hk"><div><span class="hnum">${nf1(n)}</span><span class="xs muted">séance${n >= 2 ? "s" : ""} d'entraînement</span></div><div><span class="hnum">${n1(min / 60)}</span><span class="xs muted">heures</span></div><div><span class="hnum">${exp}</span><span class="xs muted">visées sur la période</span></div></div>
+    <div style="margin-top:8px"><span class="hgap ${cls === "ok" ? "ok" : "ko"}">${esc(lab)}</span> <span class="xs muted">sur l'objectif global</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:6px" role="img" aria-label="Séances par semaine et rythme visé">${o}</svg>
     ${today ? `<div class="row between hnext"><a class="xs muted" href="#/seance/${today.id}">${doneToday(today.id) ? "Faite aujourd'hui" : "Prochaine"} : ${esc(today.title)} · ${n0(today.duration)} min</a><a class="btn sm" href="#/seance/${today.id}">${icon("play", "width:13px;height:13px")} ${doneToday(today.id) ? "Voir" : "Démarrer"}</a></div>` : ""}</div>`;
 }
@@ -474,11 +476,20 @@ function homeGolf(R, today) {
       <div class="xs muted">${cs.length} carte${cs.length > 1 ? "s" : ""}${f18.length ? ` · brut moyen ${n1(avg(f18.map(c => c.score)))}` : ""}</div>
       ${d != null && Math.abs(d) >= 0.05 ? `<span class="hgap ${d < 0 ? "ok" : "ko"}" style="margin-top:8px">${d < 0 ? "↓" : "↑"} ${n1(Math.abs(d))} ${d < 0 ? "de mieux" : "de plus"} que ${esc(R.prevLabel)}</span>` : d != null ? `<span class="xs muted">comme ${esc(R.prevLabel)}</span>` : ""}</div>`;
   const st = homeStats(R);
-  const sect = SECT.map(([gname, rows]) => `<div class="hgrp">${gname}</div><div class="card hlist">${rows.map(r => sectRow(st, r)).join("")}</div>`).join("");
+  const sect = `<div class="card hlist">${SECT.map(([gname, rows]) => `<div class="hgrp">${gname}</div>${rows.map(r => sectRow(st, r)).join("")}`).join("")}</div>`;
   return `${perSeg(R.per)}<div class="hgrid"><div class="ha-f">${form}</div>
   <div class="ha-s"><div class="hsec"><span>Secteurs de jeu · écart à la cible</span><a href="#/parties/perf">Détail</a></div>${st ? "" : `<p class="xs muted" style="margin:0 2px 6px">Pas de carte sur la période : les valeurs apparaîtront avec ta prochaine partie.</p>`}${sect}</div>
   <div class="ha-a"><div class="hsec"><span>Activité</span><a href="#/parties/stats">Stats</a></div>${homeActivity(R)}</div>
-  <div class="ha-r"><div class="hsec"><span>Rythme d'entraînement</span><a href="#/plan">Séances</a></div>${homeRhythm(R, today)}</div></div>`;
+  <div class="ha-r"><div class="hsec"><span>Rythme d'entraînement</span><a href="#/plan">Séances</a></div>${homeRhythm(R, today)}</div></div>
+  ${cs.length ? `<div class="hsec"><span>Scores · ${esc(R.label)}</span><a href="#/parties/stats">Stats</a></div>${scoresCard(R, true)}` : ""}
+  ${lastCards()}`;
+}
+function lastCards() {   // les 5 dernières cartes, quelle que soit la période
+  const l = S.data.rounds.filter(r => r.date).sort(byDateDesc).map(r => ({ r, c: roundCalc(r) })).filter(x => x.c.n).slice(0, 5);
+  if (!l.length) return "";
+  return `<div class="hsec"><span>5 dernières cartes</span><a href="#/parties">Toutes</a></div><div class="card hlist">${l.map(({ r, c }) => { const d = c.score - c.par, tp = d * 18 / c.n;
+    return `<a class="hrow" href="#/partie/${esc(r._id)}"><span class="hrl"><span class="xs muted" style="display:inline-block;width:60px">${fmtD(r.date).replace(/ \d{4}$/, "")}</span>${esc((r.course || "Partie").replace(/^Golf de /, ""))}${c.n === 18 ? "" : ` <span class="xs muted">· ${c.n} t.</span>`}</span>
+    <span class="hrv"><b>${c.score}</b><span style="color:${d <= 0 ? "var(--ok)" : "var(--ink)"};font-weight:600;min-width:28px;text-align:right">${sgn(d)}</span><span class="chev" aria-hidden="true">›</span></span></a>`; }).join("")}</div>`;
 }
 /* Parties › Stats : ce qui a quitté l'accueil (scores, activité détaillée, trajectoire, parcours, rythme) */
 function vStats() {
@@ -551,10 +562,11 @@ function cardsIn(from, to) {
     return { r, id: r._id, date: r.date, n: c.n, score: c.score, par: c.par, tp: (c.score - c.par) * 18 / c.n, full: c.n === 18, course: r.course || "Partie" }; }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
 }
 /* Carte « Scores » : moyenne de la période ramenée à 18 trous, graphique un point par carte. */
-function scoresCard(R) {
+function scoresCard(R, home) {
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const cs = cardsIn(R.from, R.to), prev = R.per === "all" ? [] : cardsIn(R.prevFrom, R.prevTo);
   const head = `<div class="sc-h"><h2>Scores · ${esc(R.label)}</h2><span class="xs muted">${fmtD(R.from)} – ${fmtD(R.to)}</span></div>`;
+  if (!cs.length && home) return "";
   if (!cs.length) return `<div class="card gsc">${head}<p class="small muted" style="margin:6px 0 0">Aucune carte de score sur cette période${prev.length ? ` (moyenne ${sg1(avg(prev.map(c => c.tp)))} sur ${esc(R.prevLabel)})` : ""}. Choisis une période plus longue ou saisis ta prochaine carte.</p></div>`;
   const av = avg(cs.map(c => c.tp)), pav = prev.length ? avg(prev.map(c => c.tp)) : null, f18 = cs.filter(c => c.full);
   const best = f18.length ? f18.reduce((a, c) => c.score - c.par < a.score - a.par ? c : a) : null;
@@ -587,6 +599,9 @@ function scoresCard(R) {
     if (!dense) g += `<text x="${x}" y="${c.tp >= av ? y + 15 : y - 8}" text-anchor="middle" font-size="9" font-weight="700" fill="${tpTxt(c.tp)}" pointer-events="none">${sgn(Math.round(c.tp * 10) / 10)}</text>`; });
   g += `<rect x="${W - Rr + 2}" y="${yA - 13}" width="${Rr - 3}" height="26" rx="7" fill="#0f2340"/><text x="${W - Rr / 2 + 0.5}" y="${yA - 2.5}" text-anchor="middle" font-size="8" fill="#c9b48c">moy.</text><text x="${W - Rr / 2 + 0.5}" y="${yA + 8.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${sg1(av)}</text>`;
   const list = cs.slice().reverse(), shown = list.slice(0, 8);
+  if (home) { return `<div class="card gsc"><div class="sc-h"><span class="xs muted">${fmtD(R.from)} – ${fmtD(R.to)}</span><span class="xs muted">moy. ${sg1(av)}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto;margin-top:4px" role="img" aria-label="Score par carte par rapport au par, ${esc(R.label)} : moyenne ${sg1(av)}">${g}</svg>
+    <div class="sc-lg xs muted"><span>● 18 trous</span><span>○ 9 trous ramené à 18</span><span>touche un point pour ouvrir la carte</span></div></div>`; }
   return `<div class="card gsc">${head}
   <div class="sc-top"><div><div class="xs muted">Score moyen, ramené à 18 trous</div><div class="sc-big">${sg1(av)}</div><div class="xs muted">par rapport au par</div></div>${dd}</div>
   <div class="kpis sc-k">
