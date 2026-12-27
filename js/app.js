@@ -1792,6 +1792,13 @@ function refreshPicker() { const el = document.getElementById("setup-picker"); i
   if (f && seg && f.course.par.length === 9 && S.setup._nine !== f.course.id) { S.setup._nine = f.course.id; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "9"))); } }
 function defaultTee() { const f = findCourse(S.setup.course); if (!f) return; const saved = lsGet("golf-tee-" + f.course.id, null);
   const t = f.course.tees.find(x => x.name === saved) || f.course.tees.find(x => x.name === "Blanc" && x.gender === "M") || f.course.tees.find(x => x.gender === "M") || f.course.tees[0]; S.setup.tee = t ? t.name : null; }
+// Pense-bête : enregistrer dès l'appui, avant que la fermeture du clavier ne déplace le bouton (sinon il faut toucher deux fois)
+document.addEventListener("pointerdown", async e => {
+  const b = e.target.closest('[data-act="memo-save"]'); if (!b || b.disabled) return; e.preventDefault();
+  b.disabled = true; try { await memoSave(); } catch (x) { b.disabled = false; return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const sb = $("#sheet-body"); if (sb && !$("#sheet").hidden) sb.innerHTML = memoHtml(S.memoTab);
+});
 document.addEventListener("input", e => { if (e.target.id === "ed-search") { S.setup.q = e.target.value; S.setup.newName = null; const el = document.getElementById("course-sugg"); if (el) el.innerHTML = suggList(S.setup.q); } });
 document.addEventListener("change", e => {
   if (e.target.id === "imp-file") { const f = e.target.files && e.target.files[0]; if (f) readImportFile(f); return; }

@@ -335,7 +335,12 @@ window.TennisModule = function (A) {
       <a href="#/tennis/note/new" data-act="close-go"><span class="ic" style="background:#0f2340">${icon("note")}</span><span>Note<small>Entraînement, cours ou match sans score</small></span></a>
       <a href="#/tennis/match/new" data-act="close-go"><span class="ic" style="background:#2f6b45">${icon("flag")}</span><span>Match<small>Match de simple avec son score</small></span></a></div>`);
   }
-  function act(a, b) {
+  // Enregistrer dès l'appui : la fermeture du clavier déplace les boutons collés en bas (sinon il faut toucher deux fois).
+  const PD = ["t-note-save", "t-match-save", "t-memo-save"];
+  document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest("[data-act]"); if (!b || !PD.includes(b.dataset.act)) return;
+    e.preventDefault(); b.dataset.pd = String(Date.now()); act(b.dataset.act, b, true); });
+  function act(a, b, fromPD) {
+    if (!fromPD && PD.includes(a) && b.dataset.pd && Date.now() - Number(b.dataset.pd) < 1500) return true;   // clic qui suit l'appui déjà traité
     switch (a) {
       case "t-chip": { const g = b.closest("[data-group]"); if (!g) return true;
         if (g.dataset.multi) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
