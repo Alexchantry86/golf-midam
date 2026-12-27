@@ -1,7 +1,7 @@
-/* Objectif Mid-Am 2028 — app de pilotage golf (GitHub Pages + Firebase). */
+/* Carnet sportif — golf (objectif Mid-Am 2028) et tennis (js/tennis.js) ; GitHub Pages + Firebase. */
 (function () {
 "use strict";
-const APP_VERSION = "1.36.1";
+const APP_VERSION = "2.0.0";
 const DEMO = /[?&]demo=1/.test(location.search);
 
 /* ---------- Utilitaires ---------- */
@@ -189,7 +189,7 @@ async function boot() {
     S.user = u; S.role = ud.role || "lecture"; startData(); render();
   });
 }
-function loginHead() { return `<header class="top"><div><div class="hello">Championnat d'Europe Mid-Amateur</div><h1>Objectif Mid-Am 2028</h1></div></header>`; }
+function loginHead() { return `<header class="top"><div><div class="hello">Golf · Tennis</div><h1>Carnet sportif</h1></div></header>`; }
 function renderLogin() {
   $("#app").innerHTML = `<div class="login">${loginHead()}<form id="login" class="stack card">
   <div class="f"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required></div>

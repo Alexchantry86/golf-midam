@@ -1,4 +1,4 @@
-# Consignes pour Claude — golf-midam
+# Consignes pour Claude — golf-midam (Carnet sportif : golf + tennis)
 
 - Déploiement : push sur `main` (GitHub Pages). Jamais de clé ni de mot de passe dans le dépôt.
 - Avant chaque push : `node --check js/app.js`, JSON valides, vérification en mode `?demo=1` (playwright), pas de débordement horizontal à 390 px.
@@ -29,3 +29,7 @@
   Toujours terminer une réponse qui propose des exercices par cette proposition.
 - Lecteur vidéo (vaHtml / VA) : ralenti, image par image, glisser sur la vidéo = défilement fin (2 s sur la largeur), luminosité, formes et angles stockés en localStorage `golf-va-<id>`.
 - Pense-bête (bouton ampoule) : `data/pense-bete.json` (updated, sources, partie{swing[],strategie[],avant}, entrainement{points[]}) rédigé par le coach à partir des dernières analyses, notes d'entraînement, feedbacks de séance et notes de partie (+ stats des 6-10 dernières cartes). Le mettre à jour après chaque nouvelle analyse vidéo ou série de séances ; l'appli y ajoute seule les 3 derniers ressentis notés.
+- Multisport (v2.0) : `#/` = accueil à deux pictos (Golf → `#/tableau`, Tennis → `#/tennis`). Le golf reste dans `js/app.js` ; le tennis est dans `js/tennis.js` (window.TennisModule, branché par app.js : vues `#/tennis`, `#/tennis/note/<id>`, `#/tennis/match/<id>`, `#/tennis/bilan`, `#/tennis/adversaire/<nom>`). Incrémenter aussi le `?v=` de tennis.js.
+- Tennis, collections Firestore : `tennisNotes` (date, type Entraînement/Cours/Match, duration min, themes[], rating 1-5, comment) et `tennisMatches` (date, opponent, venue, surface, kind, format `3s` | `2s+stb`, sets[{me, opp, tbMe, tbOpp, super}], outcome Terminé/Abandon adversaire/Abandon moi/Forfait adversaire/Forfait moi, won, themes, rating, comment). Simple uniquement. Visibles dans l'export du dépôt data.
+- Pense-bête tennis (ampoule des écrans tennis) : `data/pense-bete-tennis.json` (updated, sources, match{jeu[], tactique[], avant}, entrainement{points[]}) rédigé par le coach à partir des notes et matchs tennis de l'export ; la version modifiée par Alexandre est dans `profile/main.memoTennis`. Le mettre à jour après chaque série de notes tennis ; l'appli ajoute seule les 3 derniers ressentis.
+- Accueil golf : périodes 4 sem. / 3 mois / 6 mois / 1 an / 2 ans / Tout (localStorage `golf-act-per`), carte Scores (moyenne ramenée à 18 trous, un point par carte) puis Activité.

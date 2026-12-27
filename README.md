@@ -1,4 +1,6 @@
-# Objectif Mid-Am 2028
+# Carnet sportif (golf + tennis)
+
+Accueil à deux pictos : Golf (l'app « Objectif Mid-Am 2028 » ci-dessous) et Tennis (notes d'entraînement, matchs de simple avec score, bilan, pense-bête).
 
 App de pilotage de la préparation au Championnat d'Europe Mid-Amateur : plan et séances à valider, fiches d'exercices,
 entraînements, cours avec le pro, cartes trou par trou, performance détaillée par parcours, notes et vidéos.
@@ -9,7 +11,8 @@ entraînements, cours avec le pro, cartes trou par trou, performance détaillée
 
 ## Organisation
 ```
-index.html, css/, js/app.js   le site
+index.html, css/, js/app.js   le site (golf + coquille)
+js/tennis.js                  module tennis
 js/config.js                  configuration Firebase (publique)
 data/plan.json                objectif, phases, préconisations, séances du plan (modifié par Claude)
 data/drills.json              fiches d'exercices (modifié par Claude)

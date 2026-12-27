@@ -238,6 +238,91 @@ window.TennisModule = function (A) {
     return { kicker: fmtDs(x.date), title: "vs " + (x.opponent || "?"), back: ["#/tennis", "Journal"], body };
   }
 
+  /* ---------- Bilan ---------- */
+  function stats(from) {
+    const ms = matches().filter(m => (!from || m.date >= from) && m.date <= iso()).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    const dec = ms.filter(m => m.won != null), W = dec.filter(m => m.won).length, L = dec.length - W;
+    let sw = 0, sl = 0, tb = 0, tbw = 0, stb = 0, stbw = 0;
+    ms.forEach(m => (m.sets || []).forEach(s => { if (s.me == null || s.opp == null || s.me === s.opp) return; if (s.me > s.opp) sw++; else sl++;
+      if (s.super) { stb++; if (s.me > s.opp) stbw++; } else if (Math.max(s.me, s.opp) === 7 && Math.min(s.me, s.opp) === 6) { tb++; if (s.me > s.opp) tbw++; } }));
+    let cur = 0, curW = null; for (let i = dec.length - 1; i >= 0; i--) { if (curW == null) curW = dec[i].won; if (dec[i].won !== curW) break; cur++; }
+    let best = 0, run = 0; dec.forEach(m => { run = m.won ? run + 1 : 0; best = Math.max(best, run); });
+    const ns = notes().filter(n => (!from || n.date >= from) && n.date <= iso()), mins = ns.reduce((a, n) => a + (Number(n.duration) || 0), 0);
+    const rated = ns.filter(n => n.rating), avgR = rated.length ? rated.reduce((a, n) => a + n.rating, 0) / rated.length : null;
+    const th = {}; ns.concat(ms).forEach(x => (x.themes || []).forEach(t => th[t] = (th[t] || 0) + 1));
+    const themes = Object.entries(th).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const opp = {}; ms.forEach(m => { if (!m.opponent) return; const k = m.opponent; const o = opp[k] = opp[k] || { name: k, w: 0, l: 0, last: null }; if (m.won === true) o.w++; if (m.won === false) o.l++; o.last = m; });
+    return { ms, W, L, sw, sl, tb, tbw, stb, stbw, cur, curW, best, ns, mins, avgR, themes, opps: Object.values(opp).sort((a, b) => (b.last.date || "").localeCompare(a.last.date || "")) };
+  }
+  const pct = (a, b) => b ? Math.round(a / b * 100) + " %" : "—";
+  function vBilan() {
+    const per = lsGet("tennis-per", "12"), from = per === "all" ? null : iso(new Date(Date.now() - 365 * 864e5)), st = stats(from), firstM = st.ms[0];
+    const tile = (l, v, s, cls = "") => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
+    const max = st.themes.length ? st.themes[0][1] : 1;
+    const body = `<section class="view t-view">
+      <div class="seg t-per">${[["12", "12 mois"], ["all", "Tout"]].map(([v, l]) => `<button type="button" data-act="t-per" data-v="${v}" aria-pressed="${per === v}">${l}</button>`).join("")}</div>
+      ${!st.ms.length && !st.ns.length ? A.emptyBox("Pas encore de données", "Le bilan se remplit avec tes matchs et tes notes d'entraînement.", canEdit() ? `<a class="btn sm" href="#/tennis/match/new">+ Match</a>` : "") : `
+      <div class="kpis t-kpis">
+        ${tile("Matchs", st.ms.length, firstM ? "depuis " + fmtD(firstM.date) : "aucun match")}
+        ${tile("Bilan", `${st.W} V · ${st.L} D`, `<span class="w">${pct(st.W, st.W + st.L)} de victoires</span>`)}
+        ${tile("Sets", `${st.sw} – ${st.sl}`, pct(st.sw, st.sw + st.sl) + " gagnés")}
+        ${tile("Tie-breaks", st.tb + st.stb ? `${st.tbw + st.stbw} / ${st.tb + st.stb}` : "—", st.stb ? `dont super TB ${st.stbw} / ${st.stb}` : "gagnés / joués")}
+        ${tile("Entraînement", st.mins ? hm(st.mins) : "—", `${st.ns.length} séance${st.ns.length > 1 ? "s" : ""}${st.avgR ? " · " + n1(st.avgR) + "/5" : ""}`)}
+        ${tile("Série en cours", st.cur ? `${st.cur} ${st.curW ? "V" : "D"}` : "—", st.best ? `meilleure : ${st.best} V` : "—", st.curW ? "w" : st.curW === false ? "l" : "")}
+      </div>
+      <div class="t-two">
+        <div class="card"><h2>Thèmes les plus travaillés</h2>${st.themes.length ? `<div class="t-bars">${st.themes.map(([t, n]) => `<span>${esc(t)}</span><span class="t-bar"><i style="width:${Math.round(n / max * 100)}%"></i></span><span class="muted">${n}</span>`).join("")}</div><p class="xs muted" style="margin:8px 0 0">Nombre de notes et de matchs où le thème est coché.</p>` : `<p class="small muted">Coche des thèmes dans tes notes pour les voir ici.</p>`}</div>
+        <div class="card t-list"><h2 style="padding:14px 14px 0">Adversaires</h2>${st.opps.length ? st.opps.map(o => `<a class="t-orow" href="#/tennis/adversaire/${encodeURIComponent(o.name)}"><span>${esc(o.name)}</span><span>${o.w} – ${o.l}</span><span class="muted xs">${o.last.won === true ? '<b class="w">G</b>' : o.last.won === false ? '<b class="l">P</b>' : ""} ${fmtD(o.last.date).replace(/ \d{4}$/, "")}</span></a>`).join("") : `<p class="small muted" style="padding:0 14px 14px">Aucun match sur la période.</p>`}</div>
+      </div>`}
+    </section>`;
+    return { kicker: "Tennis", title: "Bilan", right: sportBtn(), body };
+  }
+  function vAdv(p) {
+    const name = p[2] || "", hh = h2h(name).filter(m => m.date <= iso()), w = hh.filter(m => m.won === true).length, l = hh.filter(m => m.won === false).length;
+    const real = hh[0] ? hh[0].opponent : name;
+    const body = `<section class="view t-view"><div class="card t-sum"><div><div class="xs muted">Face-à-face</div><div class="t-big">${w} V · ${l} D</div></div><div style="text-align:right"><div class="xs muted">Matchs</div><div class="t-big">${hh.length}</div></div></div>
+      ${hh.length ? `<div class="card t-list">${hh.map(matchRow).join("")}</div>` : A.emptyBox("Aucun match", "Aucun match enregistré contre cet adversaire.")}</section>`;
+    return { kicker: "Adversaire", title: real, back: ["#/tennis/bilan", "Bilan"], body };
+  }
+
+  /* ---------- Pense-bête tennis ---------- */
+  let MEMO = null, memoTab = "match", memoEdit = false, memoDraft = null;
+  const memoGrab = () => { if (!memoDraft) memoDraft = {}; document.querySelectorAll("[data-tmemo]").forEach(t => memoDraft[t.dataset.tmemo] = t.value); };
+  fetch("data/pense-bete-tennis.json?v=" + Date.now()).then(r => r.ok ? r.json() : null).then(x => { MEMO = x; }).catch(() => {});
+  function memoLists() {
+    const m = MEMO || {}, ov = (S.profile && S.profile.memoTennis) || null, M = m.match || {}, E = m.entrainement || {};
+    const L = ov ? { jeu: ov.jeu || [], tactique: ov.tactique || [], avant: ov.avant || "", train: ov.train || [] } : { jeu: M.jeu || [], tactique: M.tactique || [], avant: M.avant || "", train: E.points || [] };
+    const stale = ov && m.updated && String(ov.at || "").slice(0, 10) < m.updated;
+    return { L, ov, stale, m };
+  }
+  function memoHtml() {
+    const ml = memoLists(), { ov, stale, m } = ml, L = memoEdit && memoDraft ? { ...ml.L, ...Object.fromEntries(Object.entries(memoDraft).map(([k, v]) => [k, k === "avant" ? v : v.split("\n")])) } : ml.L, li = a => a.map(x => `<li>${esc(x)}</li>`).join("");
+    const feel = [...notes().filter(x => x.comment).map(x => ({ d: x.date, t: x.comment, w: x.type || "Note", h: "#/tennis/note/" + x._id })),
+      ...matches().filter(x => x.comment).map(x => ({ d: x.date, t: x.comment, w: "Match vs " + (x.opponent || "?"), h: "#/tennis/match/" + x._id }))].sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 3);
+    const tabs = `<div class="seg memo-tabs"><button type="button" data-act="t-memo-tab" data-v="match" aria-pressed="${memoTab === "match"}">${icon("flag", "width:15px;height:15px")} Avant le match</button><button type="button" data-act="t-memo-tab" data-v="train" aria-pressed="${memoTab === "train"}">${icon("dumb", "width:15px;height:15px")} Avant l'entraînement</button></div>`;
+    if (memoEdit) {
+      const ta = (k, lab, v, rows) => `<span class="lbl">${lab} <span class="xs muted">· un point par ligne</span></span><textarea class="memo-av" data-tmemo="${k}" rows="${rows}">${esc(Array.isArray(v) ? v.join("\n") : v)}</textarea>`;
+      return `<div class="memo">${tabs}${memoTab === "train" ? ta("train", "Avant l'entraînement", L.train, 6) : ta("jeu", "Mon jeu", L.jeu, 4) + ta("tactique", "Tactique", L.tactique, 4) + `<span class="lbl">Échauffement</span><textarea class="memo-av" data-tmemo="avant" rows="2">${esc(L.avant)}</textarea>`}
+        <div class="memo-btns"><button type="button" class="btn navy sm" data-act="t-memo-save">Enregistrer</button><button type="button" class="btn ghost sm" data-act="t-memo-cancel">Annuler</button>${ov ? `<button type="button" class="btn ghost sm" data-act="t-memo-reset">Version du coach</button>` : ""}</div></div>`;
+    }
+    const empty = !L.jeu.length && !L.tactique.length && !L.train.length && !L.avant;
+    const body = empty ? `<p class="small muted">Ton pense-bête se remplira après tes premières notes : le coach le rédige à partir de tes entraînements et de tes matchs. Tu peux aussi écrire le tien.</p>`
+      : memoTab === "train" ? (L.train.length ? `<ol class="memo-l">${li(L.train)}</ol>` : `<p class="small muted">Rien pour l'entraînement pour l'instant.</p>`)
+      : `${L.jeu.length ? `<span class="lbl">Mon jeu</span><ol class="memo-l">${li(L.jeu)}</ol>` : ""}${L.tactique.length ? `<span class="lbl">Tactique</span><ul class="memo-l memo-s">${li(L.tactique)}</ul>` : ""}${L.avant ? `<p class="memo-avant small">${icon("dumb", "width:16px;height:16px;flex:none")}<span>${esc(L.avant)}</span></p>` : ""}`;
+    return `<div class="memo">${tabs}
+      ${canEdit() ? `<div class="memo-top">${stale ? `<span class="xs memo-stale">Le coach a mis à jour sa version le ${fmtD(m.updated)}</span>` : ov ? `<span class="xs muted">Ta version modifiée</span>` : "<span></span>"}<button type="button" class="btn ghost sm" data-act="t-memo-edit">${icon("pen", "width:15px;height:15px")} Modifier</button></div>` : ""}
+      ${body}
+      ${feel.length ? `<span class="lbl">Tes derniers ressentis</span><ul class="memo-f">${feel.map(f => `<li><a href="${f.h}" data-act="close-go"><span class="xs muted">${fmtDs(f.d)} · ${esc(f.w)}</span><span>${esc(String(f.t).replace(/\s+/g, " ").slice(0, 160))}</span><span class="memo-go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : ""}
+      <p class="xs muted" style="margin:6px 0 0">${ov ? `Modifié par toi le ${fmtD(String(ov.at).slice(0, 10))}${m.updated ? ` · version du coach du ${fmtD(m.updated)}` : ""}` : m.updated ? `Mis à jour par le coach le ${fmtD(m.updated)}${m.sources ? " · " + esc(m.sources) : ""}` : "Pas encore de version du coach."}</p></div>`;
+  }
+  function openMemo() { A.openSheet("Pense-bête tennis", memoHtml()); }
+  async function saveMemo() {
+    memoGrab(); const g = k => memoDraft[k] != null ? memoDraft[k] : null, { L } = memoLists(), lines = v => v.split("\n").map(x => x.trim()).filter(Boolean);
+    const v = { jeu: g("jeu") != null ? lines(g("jeu")) : L.jeu, tactique: g("tactique") != null ? lines(g("tactique")) : L.tactique, avant: g("avant") != null ? g("avant").trim() : L.avant, train: g("train") != null ? lines(g("train")) : L.train, at: new Date().toISOString() };
+    try { await store().set("profile", "main", { memoTennis: v }, true); memoEdit = false; memoDraft = null; toast("Pense-bête enregistré"); openMemo(); } catch (x) { console.error(x); toast("Enregistrement impossible"); }
+  }
+  function fab() { return `<button class="memo-fab" data-act="t-memo" aria-label="Pense-bête tennis" title="Pense-bête">${icon("bulb")}</button>`; }
+
   /* ---------- Coquille : bouton Sports, barre d'onglets, actions ---------- */
   function sportBtn() { return `<a class="btn ghost sm sport-sw" href="#/">${icon("swap", "width:15px;height:15px")} Sports</a>`; }
   function tabbar(p) {
@@ -259,6 +344,13 @@ window.TennisModule = function (A) {
         onChip(g, b); return true; }
       case "t-filter": lsSet("tennis-filter", b.dataset.v); render(); return true;
       case "t-add": addMenu(); return true;
+      case "t-per": lsSet("tennis-per", b.dataset.v); render(); return true;
+      case "t-memo": memoEdit = false; openMemo(); return true;
+      case "t-memo-tab": if (memoEdit) memoGrab(); memoTab = b.dataset.v; openMemo(); return true;
+      case "t-memo-edit": memoEdit = true; memoDraft = null; openMemo(); return true;
+      case "t-memo-cancel": memoEdit = false; memoDraft = null; openMemo(); return true;
+      case "t-memo-save": saveMemo(); return true;
+      case "t-memo-reset": store().set("profile", "main", { memoTennis: null }, true).then(() => { memoEdit = false; toast("Version du coach rétablie"); setTimeout(openMemo, 50); }).catch(() => toast("Impossible")); return true;
       case "t-note-save": saveNote(); return true;
       case "t-match-save": saveMatch(b); return true;
       case "t-opp": { const i = document.getElementById("tm-opp"); if (i) { i.value = b.dataset.v; document.getElementById("tm-date").focus(); } return true; }
@@ -279,7 +371,7 @@ window.TennisModule = function (A) {
     } else if (t.closest && t.closest("#t-match")) refreshMatch();
   });
 
-  const views = { journal: vJournal, note: vNote, match: vMatch };
+  const views = { journal: vJournal, note: vNote, match: vMatch, bilan: vBilan, adversaire: vAdv };
   function view(p) { const k = p[1] || "journal"; return (views[k] || vJournal)(p); }
 
   /* ---------- Démo ---------- */
@@ -309,6 +401,6 @@ window.TennisModule = function (A) {
     ];
   }
 
-  return { view, act, tabbar, sportBtn, demo, judge, scoreTxt, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };
+  return { view, act, tabbar, sportBtn, fab, demo, judge, scoreTxt, stats, cols: ["tennisNotes", "tennisMatches"], THEMES, hm, chipRow, picked, store, n1 };
 };
 })();
