@@ -92,6 +92,7 @@ const IC = {
   t_chip: '<path d="M3 17c2-5 5-5 7 0"/><path d="M10 17h7"/><circle cx="19" cy="17" r="1.6"/><path d="M2 21h20"/>',
   t_bunker: '<circle cx="12" cy="8" r="2.2"/><path d="M3 15c3-2.5 6-2.5 9 0s6 2.5 9 0M3 20h18"/>',
   t_putt: '<ellipse cx="15" cy="19" rx="5.5" ry="1.8"/><path d="M15 19V4l5 2.5L15 9"/><circle cx="5" cy="18.5" r="1.6"/>',
+  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
 };
 const TAG_IC = { "Physique": "dumb", "Driving": "t_drive", "Long jeu": "t_long", "Wedging": "t_wedge", "Chipping": "t_chip", "Bunker": "t_bunker", "Putting": "t_putt" };
@@ -101,11 +102,13 @@ const icon = (k, st) => `<svg class="i" viewBox="0 0 24 24"${st ? ` style="${st}
 /* ---------- État ---------- */
 const S = {
   user: null, role: null, plan: null, drills: {}, drillList: [], profile: null,
-  data: { completions: [], drillResults: [], messages: [], courseRequests: [], rounds: [], courses: [], lessons: [], sessions: [], validations: [], notes: [], videos: [], drillLinks: [] },
+  data: { tennisNotes: [], tennisMatches: [], completions: [], drillResults: [], messages: [], courseRequests: [], rounds: [], courses: [], lessons: [], sessions: [], validations: [], notes: [], videos: [], drillLinks: [] },
   catalog: [], setup: { q: "", club: null, course: null, tee: null }, loaded: false, planFilter: "todo", statusSel: ["todo"], tagSel: [], ddOpen: null, goalOpen: false, jSel: [], jMax: 60, vidFilter: "all", perf: { course: "", round: "all" }, draft: null, hole: 0, subs: [], run: null
 };
 const canEdit = () => S.role === "admin";
 const valOf = id => S.data.validations.find(v => v._id === id) || null;
+/* Module tennis (js/tennis.js) : vues #/tennis…, saisie des notes et matchs, bilan, pense-bête. */
+const T = window.TennisModule ? window.TennisModule({ S, esc, iso, D, fmtD, fmtDs, fmtDl, icon, toast, canEdit, lsGet, lsSet, render: () => render(), store: () => Store, openSheet: (t, h) => openSheet(t, h), closeSheet: () => closeSheet(), emptyBox: (a, b, c) => emptyBox(a, b, c), DEMO }) : null;
 
 /* ---------- Accès aux données ---------- */
 let Store;
@@ -129,7 +132,7 @@ function firebaseStore() {
   };
 }
 function demoStore() {
-  const mem = { completions: [], drillResults: [], messages: [], courseRequests: [], rounds: [], courses: [], lessons: [], sessions: [], validations: [], notes: [], videos: [], drillLinks: [], profile: [] };
+  const mem = { tennisNotes: [], tennisMatches: [], completions: [], drillResults: [], messages: [], courseRequests: [], rounds: [], courses: [], lessons: [], sessions: [], validations: [], notes: [], videos: [], drillLinks: [], profile: [] };
   const L = {}; let seq = 1;
   const emit = col => (L[col] || []).forEach(cb => cb(mem[col].map(x => ({ ...x }))));
   const api = {
@@ -154,13 +157,14 @@ function demoStore() {
   const nine = r => ({ ...r, holesCount: 9, holesData: r.holesData.slice(0, 9) });
   [["2026-05-09", 4], ["2026-05-23", 5, 9], ["2026-06-06", 6], ["2026-06-20", 7], ["2026-06-27", 8, 9], ["2026-07-11", 9], ["2026-07-25", 1], ["2026-08-08", 2], ["2026-08-14", 3, 9], ["2026-08-22", 4], ["2026-08-29", 5], ["2026-09-12", 6], ["2026-09-19", 7, 9], ["2026-09-26", 8], ["2026-10-04", 9, 9], ["2026-11-01", 2], ["2026-11-15", 6], ["2026-11-22", 7], ["2026-12-13", 4], ["2026-12-20", 5, 9]]
     .forEach(([dt, sd, h], k) => { const r = mk(dt, sd); mem.rounds.push({ ...(h ? nine(r) : r), _id: "x" + k }); });
+  if (T) T.demo(mem);
   const inj = lsGet("golf-demo-rounds", null); if (Array.isArray(inj)) mem.rounds = inj;   // recette : cartes injectées (mode démo uniquement)
   mem.profile.push({ _id: "main", indexHistory: [{ date: "2026-09-01", value: 1.4 }, { date: "2026-10-24", value: 1.0 }] });
   return api;
 }
 function startData() {
   if (S.subs.length) return;
-  for (const col of ["rounds", "courses", "lessons", "sessions", "validations", "notes", "videos", "drillLinks", "courseRequests", "messages", "drillResults", "completions"]) S.subs.push(Store.listen(col, arr => { S.data[col] = arr; S.loaded = true; render(); }));
+  for (const col of ["rounds", "courses", "lessons", "sessions", "validations", "notes", "videos", "drillLinks", "courseRequests", "messages", "drillResults", "completions", ...(T ? T.cols : [])]) S.subs.push(Store.listen(col, arr => { S.data[col] = arr; S.loaded = true; render(); }));
   S.subs.push(Store.listenDoc("profile/main", d => { S.profile = d; render(); }));
 }
 
@@ -211,25 +215,36 @@ function renderDenied(u) {
 
 /* ---------- Rendu ---------- */
 const TAB_OF = { video: "plus", tableau: "tableau", plan: "plan", seance: "plan", exercice: "plan", parties: "parties", partie: "parties", plus: "plus", entrainements: "plus", entrainement: "plus", journal: "plus", import: "plus", cours: "plus", videos: "plus" };
-function parts() { return (location.hash.replace(/^#\/?/, "") || "tableau").split("/").map(decodeURIComponent); }
+function parts() { return (location.hash.replace(/^#\/?/, "").split("?")[0] || "accueil").split("/").map(decodeURIComponent); }
 function render() {
   if (!S.user) return;
   const p = parts(); const tab = TAB_OF[p[0]] || "tableau";
   const keep = {}; document.querySelectorAll("#view [data-keep]").forEach(el => { if (el.value) keep[el.id] = el.value; });
   const focusId = document.activeElement && document.activeElement.id;
   VA.save();
+  if (p[0] === "accueil") { $("#app").innerHTML = accueilHtml(); document.title = "Carnet sportif"; return; }
+  const isT = p[0] === "tennis" && T;
+  document.title = isT ? "Tennis · Carnet sportif" : "Golf · Carnet sportif";
   const views = { video: vVideo, tableau: vTableau, plan: vPlan, seance: vSeance, exercice: vExercice, entrainements: vEntrainements, journal: vJournal, import: vImport, entrainement: vEntrainement, cours: vCours, parties: vParties, partie: vPartie, videos: vVideos, plus: vPlus };
-  const v = views[p[0]] || vTableau;
+  const v = isT ? T.view : (views[p[0]] || vTableau);
   let out; try { out = v(p); } catch (e) { console.error(e); out = { body: `<div class="empty"><b>Erreur d'affichage</b>${esc(e.message)}</div>` }; }
   if (typeof out === "string") out = { body: out };
+  if (!isT && !out.right && !out.back && p.length === 1 && ["tableau", "plan", "parties", "plus"].includes(p[0]) && T) out.right = T.sportBtn();
   const head = out.title === false ? "" : `<header class="top"><div style="min-width:0">${out.back ? `<a class="back" href="${out.back[0]}" ${out.back[0] === "#" ? 'data-act="back"' : ""}>← ${esc(out.back[1])}</a>` : `<div class="hello">${esc(out.kicker || fmtDl(iso()))}</div>`}<h1>${out.title || "Objectif Mid-Am 2028"}</h1></div>${out.right || ""}</header>`;
   const tb = (k, l, ic) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}</a>`;
   $("#app").innerHTML = `${head}<main id="view">${out.body}</main><p class="xs muted" style="margin-top:36px">v${APP_VERSION}${DEMO ? " · mode démonstration" : ""}</p>
-    ${S.memo ? `<button class="memo-fab" data-act="memo" aria-label="Pense-bête avant de jouer" title="Pense-bête">${icon("bulb")}</button>` : ""}
-    <nav class="tabbar">${tb("tableau", "Accueil", "home")}${tb("plan", "Séances", "cal")}${canEdit() ? `<button class="plus" data-act="add-menu" aria-label="Ajouter">${icon("plus")}</button>` : ""}${tb("parties", "Parties", "flag")}${tb("plus", "Plus", "more")}</nav>`;
+    ${isT ? (T.fab ? T.fab() : "") + T.tabbar(p) : `${S.memo ? `<button class="memo-fab" data-act="memo" aria-label="Pense-bête avant de jouer" title="Pense-bête">${icon("bulb")}</button>` : ""}
+    <nav class="tabbar">${tb("tableau", "Accueil", "home")}${tb("plan", "Séances", "cal")}${canEdit() ? `<button class="plus" data-act="add-menu" aria-label="Ajouter">${icon("plus")}</button>` : ""}${tb("parties", "Parties", "flag")}${tb("plus", "Plus", "more")}</nav>`}`;
   for (const id in keep) { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; }
   if (focusId) { const el = document.getElementById(focusId); if (el && el.matches("input,textarea,select")) el.focus({ preventScroll: true }); }
   VA.mount();
+}
+/* Accueil multisport : deux pictos, rien d'autre. */
+const PICTO_GOLF = '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="pg"><circle cx="60" cy="60" r="56"/></clipPath></defs><circle cx="60" cy="60" r="56" fill="#dfeadf"/><g clip-path="url(#pg)"><path d="M-4 84 Q30 66 64 74 T124 70 V124 H-4Z" fill="#7fae7c"/><path d="M-4 96 Q40 82 78 90 T124 88 V124 H-4Z" fill="#2f6b45"/><ellipse cx="70" cy="80" rx="22" ry="5" fill="#a9cf9f"/><ellipse cx="70" cy="80" rx="4.5" ry="1.6" fill="#0f2340"/></g><path d="M70 80 V24" stroke="#0f2340" stroke-width="2.6" stroke-linecap="round"/><path d="M71 25 C80 22 86 30 96 27 L92 36 L96 45 C86 48 80 40 71 43Z" fill="#c8372d"/><circle cx="42" cy="88" r="7" fill="#fff" stroke="#0f2340" stroke-width="1.6"/><circle cx="40" cy="86" r=".9" fill="#9aa8b8"/><circle cx="43.5" cy="85.5" r=".9" fill="#9aa8b8"/><circle cx="41.5" cy="89.5" r=".9" fill="#9aa8b8"/><circle cx="45" cy="89" r=".9" fill="#9aa8b8"/><path d="M42 95 v8" stroke="#c9b48c" stroke-width="3" stroke-linecap="round"/></svg>';
+const PICTO_TENNIS = '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="pt"><circle cx="60" cy="60" r="56"/></clipPath><clipPath id="ph"><ellipse cx="50" cy="48" rx="20" ry="25" transform="rotate(-35 50 48)"/></clipPath></defs><circle cx="60" cy="60" r="56" fill="#f1e1cf"/><g clip-path="url(#pt)"><path d="M28 124 L44 74 H76 L92 124Z" fill="#c4683e"/><path d="M28 124 L44 74 H76 L92 124" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M38 92 H82 M60 74 V124 M33.6 108 H86.4" stroke="#fff" stroke-width="1.4"/><path d="M40 86 H80" stroke="#0f2340" stroke-width="1.2" opacity=".55"/></g><g transform="rotate(-35 50 48)"><g clip-path="url(#ph)" stroke="#0f2340" stroke-width=".9" opacity=".75"><path d="M30 30 V70 M36 22 V76 M42 20 V78 M48 20 V78 M54 20 V78 M60 22 V76 M66 28 V70"/><path d="M28 30 H72 M28 36 H72 M28 42 H72 M28 48 H72 M28 54 H72 M28 60 H72 M28 66 H72"/></g><ellipse cx="50" cy="48" rx="20" ry="25" fill="none" stroke="#0f2340" stroke-width="3.6"/><path d="M50 73 L46 82 M50 73 L54 82" stroke="#0f2340" stroke-width="3" stroke-linecap="round"/><rect x="46" y="82" width="8" height="24" rx="3" fill="#0f2340"/><path d="M46 86 l8 3 M46 91 l8 3 M46 96 l8 3 M46 101 l8 3" stroke="#c9b48c" stroke-width="1.2"/></g><circle cx="88" cy="40" r="11" fill="#d7e04a" stroke="#0f2340" stroke-width="1.4"/><path d="M78.5 35 C84 38 84 46 79.5 49 M97.5 31 C92 34 92 42 97 46" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function accueilHtml() {
+  return `<main class="sports" aria-label="Choisis ton sport"><a class="sport" href="#/tableau">${PICTO_GOLF}<span>Golf</span></a><a class="sport" href="#/tennis">${PICTO_TENNIS}<span>Tennis</span></a></main>
+  <p class="xs muted sports-v">v${APP_VERSION}${DEMO ? " · mode démonstration" : ""}</p>`;
 }
 function emptyBox(t, s, btn) { return `<div class="empty"><b>${t}</b>${s}${btn ? `<div style="margin-top:12px">${btn}</div>` : ""}</div>`; }
 
@@ -1687,6 +1702,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (b.tagName === "A" && a !== "close-go") e.preventDefault();
+  if (T && a.startsWith("t-") && T.act(a, b)) return;
   const d = S.draft;
   switch (a) {
     case "logout": if (!DEMO) firebase.auth().signOut(); break;
