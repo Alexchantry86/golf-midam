@@ -1,26 +1,79 @@
 {
- "updated": "2026-12-25",
- "sources": "Analyses vidéo du 25 décembre, entraînements du 1er novembre au 25 décembre, parties jusqu'au 20 décembre (6 dernières cartes).",
- "partie": {
-  "swing": [
-   "Une seule pensée de swing : « je tourne au-dessus de ma hanche droite », puis « hanche gauche à 20 h ».",
-   "Tête derrière la balle jusqu'après l'impact : c'est le bassin qui part vers la cible, pas les épaules.",
-   "Tempo : finis la montée avant de descendre, laisse-toi le temps."
-  ],
-  "strategie": [
-   "Départs : 2 ratés sur 3 partent à droite. Vise la moitié gauche du fairway pour qu'un raté à droite reste en jeu.",
-   "Autour du green (scrambling 31 %) : choisis le coup le plus simple, putter ou chip roulé, avant le lob.",
-   "Putting (32,5 putts / 18) : sur les longs putts, l'objectif est de finir dans le mètre."
-  ],
-  "avant": "8 minutes debout avant de taper : cercles de hanche, rotation interne, fente avec rotation, rotations en posture contre le sac."
- },
- "entrainement": {
-  "points": [
-   "Commence par 5 minutes de mobilité 90/90, puis 10 montées « dos à la cible », club sur les épaules, la tête à la même distance de la balle.",
-   "Exercice clé : bâton près de l'oreille gauche (la tête ne le touche pas avant le départ de la balle) et chaise derrière les fesses (fesse gauche en premier).",
-   "Le poids passe à gauche par le bassin, jamais par la tête.",
-   "Contrôle du contact : spray sur la face, l'impact doit revenir vers le centre.",
-   "En fin de séance : une vidéo de face et une dans l'axe (caméra alignée sur tes mains), puis note la sensation clé dans l'appli."
-  ]
- }
+  "updated": "2026-12-30",
+  "sources": "Analyses vidéo du 25 décembre, entraînements jusqu'au 29 décembre, partie du 30 décembre (Hawtree) et stats des 6 derniers mois.",
+  "partie": {
+    "travail": [
+      "Une seule pensée de swing : « je tourne au-dessus de ma hanche droite », puis « hanche gauche à 20 h ».",
+      "Tête derrière la balle jusqu'après l'impact : c'est le bassin qui part vers la cible, pas les épaules.",
+      "Tempo : finis la montée avant de descendre, laisse-toi le temps."
+    ],
+    "coach": [
+      "Rythme : compte « un » en haut, « deux » à l'impact, à voix basse sur les 3 premiers trous.",
+      "Une seule pensée par coup : la tête OU le release, jamais les deux (ressenti du 30 décembre).",
+      "Routine : un swing d'essai à 70 % avec la sensation choisie, puis tape tout de suite, sans réfléchir."
+    ],
+    "strategie": [
+      "Départs : 2 ratés sur 3 partent à droite. Vise la moitié gauche du fairway pour qu'un raté à droite reste en jeu.",
+      "Autour du green (scrambling 34 %) : choisis le coup le plus simple, putter ou chip roulé, avant le lob.",
+      "Putting (32,5 putts / 18) : sur les longs putts, l'objectif est de finir dans le mètre."
+    ],
+    "avant": "8 minutes debout avant de taper : cercles de hanche, rotation interne, fente avec rotation, rotations en posture contre le sac."
+  },
+  "entrainement": {
+    "Long jeu": {
+      "travail": [
+        "Commence par 5 minutes de mobilité 90/90, puis 10 montées « dos à la cible », club sur les épaules, la tête à la même distance de la balle.",
+        "Exercice clé : bâton près de l'oreille gauche (la tête ne le touche pas avant le départ de la balle) et chaise derrière les fesses (fesse gauche en premier).",
+        "Le poids passe à gauche par le bassin, jamais par la tête.",
+        "Contrôle du contact : spray sur la face, l'impact doit revenir vers le centre.",
+        "En fin de séance : une vidéo de face et une dans l'axe (caméra alignée sur tes mains), puis note la sensation clé dans l'appli."
+      ],
+      "coach": [
+        "Rythme : 10 balles au métronome (ou en comptant « un-deux ») avant de chercher la technique.",
+        "Release : 10 demi-swings fer 7, pieds joints, en laissant l'avant-bras droit passer au-dessus du gauche après la balle.",
+        "Alterne : 5 balles « tête », 5 balles « release », jamais les deux pensées en même temps."
+      ]
+    },
+    "Petit jeu": {
+      "travail": [
+        "Choisis le coup le plus simple : putter, puis chip roulé, puis pitch, puis lob.",
+        "Poids à gauche à l'adresse et pendant tout le coup."
+      ],
+      "coach": [
+        "Jeu des 9 positions autour d'un green : 1 balle par position, compte les montées-descentes réussies (objectif 5 / 9).",
+        "Bunker : 10 sorties en visant une zone de 3 m, note combien y restent."
+      ]
+    },
+    "Putting": {
+      "travail": [
+        "Distance sur les longs putts : finir dans le mètre.",
+        "Putts de moins de 2 m : même routine à chaque fois, regard fixe après la frappe."
+      ],
+      "coach": [
+        "Échelle 3, 6 et 9 m, 10 balles chacune : note combien finissent dans le mètre.",
+        "Porte de tees à 50 cm devant la balle pour travailler la ligne de départ.",
+        "Mesure du jour : 8 sur 10 à 1 m, à noter dans « Mes résultats »."
+      ]
+    },
+    "Driving": {
+      "travail": [
+        "Vise la moitié gauche de la cible : 2 ratés sur 3 partent à droite.",
+        "Même rythme qu'au fer : finis la montée avant de descendre."
+      ],
+      "coach": [
+        "Fairway virtuel de 30 m entre deux repères : 14 drives, compte les fairways (objectif 9 / 14).",
+        "Spray sur la face : le contact doit revenir vers le centre, pas vers le haut de la face."
+      ]
+    },
+    "Physique": {
+      "travail": [
+        "Mobilité de hanche (90/90, rotation interne) avant chaque séance.",
+        "Gainage : planche et planche latérale, 3 × 30 s."
+      ],
+      "coach": [
+        "Se grandir au backswing demande du gainage : ajoute 2 × 10 « bird-dog » lents.",
+        "Rotation de la hanche droite : 10 rotations internes assis, de chaque côté."
+      ]
+    }
+  }
 }
